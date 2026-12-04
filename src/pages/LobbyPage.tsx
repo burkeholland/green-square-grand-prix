@@ -15,6 +15,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Logo } from "../components/Logo";
 import { SkierArt } from "../components/SkierArt";
 import { SceneryCanvas } from "../components/SceneryCanvas";
+import { SceneryMotionButton } from "../components/SceneryMotion";
 import {
   fetchRaceData,
   RaceRequestError,
@@ -177,14 +178,17 @@ export function LobbyPage() {
       <div className="lobby-vignette" aria-hidden="true" />
       <header className="lobby-header">
         <Logo />
-        <button
-          type="button"
-          className="icon-text-button"
-          onClick={() => setShowFaq(true)}
-        >
-          <CircleHelp size={18} />
-          How it works
-        </button>
+        <div className="scenery-actions">
+          <SceneryMotionButton />
+          <button
+            type="button"
+            className="icon-text-button"
+            onClick={() => setShowFaq(true)}
+          >
+            <CircleHelp size={18} />
+            How it works
+          </button>
+        </div>
       </header>
 
       <section className="lobby-content" aria-labelledby="lobby-title">

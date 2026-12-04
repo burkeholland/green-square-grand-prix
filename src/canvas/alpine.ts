@@ -1,7 +1,7 @@
 import type { RaceFrame } from "../types";
 import { formatNumber } from "../lib/raceMath";
 import { skiGear, skierTop, type Piece } from "../lib/skierArt";
-import { ridges } from "../lib/alpineArt";
+import { paperRanges } from "../lib/alpineArt";
 
 interface RaceSceneOptions {
   width: number;
@@ -12,6 +12,8 @@ interface RaceSceneOptions {
   artScale?: number;
   runout?: number;
   reducedMotion?: boolean;
+  gateSeconds?: number;
+  sceneryScreens?: number;
 }
 
 export function roundedRect(
@@ -88,29 +90,47 @@ export function drawPine(
   context.restore();
 }
 
-let ridgePaths: Path2D[] | undefined;
+let ridgePaths: Path2D[][] | undefined;
+let cloud: Path2D | undefined;
+
+function ambientTravel(width: number, seconds: number) {
+  return seconds * Math.max(70, width * 0.095);
+}
 
 function drawRidges(ctx: CanvasRenderingContext2D, width: number, height: number, travel: number) {
-  const paths = ridgePaths ??= ridges.map(([, d]) => new Path2D(d));
+  const paths = ridgePaths ??= paperRanges.map(range => range.faces.map(([, d]) => new Path2D(d)));
   const panorama = Math.max(width, height * 1.75);
-  // Slide two strips of cut paper behind the slope. Alternate mirrored tiles to join their edges.
-  for (const [first, end, rate] of [[0, 2, 1], [2, ridges.length, 0.62]]) {
-    const scroll = (panorama - width) / 2 + travel * rate;
+  // The cut edge and the shadow belong to each sheet, not the whole landscape.
+  // Keep the light on the upper left even on the mirrored repeat.
+  paperRanges.forEach(({ speed, offsetY, lift, faces }, layer) => {
+    const scroll = (panorama - width) / 2 + travel * speed;
     for (let tile = Math.floor(scroll / panorama); tile < Math.ceil((scroll + width) / panorama); tile++) {
       ctx.save();
       const flip = tile % 2 !== 0;
       ctx.translate(tile * panorama - scroll + (flip ? panorama : 0), 0);
       ctx.scale((flip ? -1 : 1) * panorama / 1200, height / 190);
       ctx.beginPath();
-      ctx.rect(0, 0, 1200.5, 200);
+      ctx.rect(0, 0, 1200.5, 210);
       ctx.clip();
-      for (let i = first; i < end; i++) {
-        ctx.fillStyle = ridges[i][0];
-        ctx.fill(paths[i]);
-      }
+      ctx.translate(0, offsetY);
+      const direction = flip ? -1 : 1;
+      ctx.save();
+      ctx.translate(direction * 15 * lift, 3.5 * lift);
+      ctx.fillStyle = "rgba(38,60,74,0.27)";
+      ctx.fill(paths[layer][0]);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(direction * 4 * lift, -0.75 * lift);
+      ctx.fillStyle = "#d9c7a6";
+      ctx.fill(paths[layer][0]);
+      ctx.restore();
+      faces.forEach(([color], i) => {
+        ctx.fillStyle = color;
+        ctx.fill(paths[layer][i]);
+      });
       ctx.restore();
     }
-  }
+  });
 }
 
 function drawChalet(
@@ -196,22 +216,58 @@ function drawSnow(
   context.restore();
 }
 
-function drawGondola(context: CanvasRenderingContext2D, width: number, height: number, progress: number) {
-  const left = width * 0.43;
-  const span = width - left;
+function stageX(x: number, travel: number, width: number, margin: number) {
+  const period = width + margin * 2;
+  return ((x - travel + margin) % period + period) % period - margin;
+}
+
+function drawPaperSky(ctx: CanvasRenderingContext2D, width: number, height: number, travel: number) {
+  const radius = Math.min(width * 0.078, height * 0.105);
+  const sunX = stageX(width * 0.68, travel * 0.19, width, radius + 12);
+  ctx.save();
+  ctx.translate(sunX, height * 0.16);
+  for (const [offset, color] of [[0.10, "#9bb6b8"], [0.035, "#d5b687"], [0, "#ffe8ac"]] as const) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(radius * offset, radius * offset, radius, radius * 0.98, 0, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+  ctx.restore();
+  for (const [x, y, s] of [[0.17, 0.13, 0.95], [0.78, 0.24, 0.7]]) {
+    const scale = Math.min(width / 850, height / 380) * s;
+    ctx.save();
+    ctx.translate(stageX(width * x, travel * 0.8, width, 59 * scale), height * y);
+    ctx.scale(scale, scale);
+    cloud ??= new Path2D("M-54 4 Q-52 -4 -37 -4 Q-32 -19 -14 -12 Q0 -30 21 -11 Q38 -13 41 -4 Q56 -3 54 3 L27 6Z");
+    ctx.fillStyle = "#abc5cc";
+    ctx.fill(cloud);
+    ctx.translate(-2, -3);
+    ctx.fillStyle = "#f4f4e8";
+    ctx.fill(cloud);
+    ctx.restore();
+  }
+}
+
+function drawGondola(context: CanvasRenderingContext2D, width: number, height: number, travel: number) {
+  const left = -width * 0.08;
+  const span = width * 1.16;
   context.strokeStyle = "#597887";
   context.lineWidth = Math.max(1, Math.min(2.4, height * 0.005));
   context.beginPath();
-  context.moveTo(left, 0);
-  context.lineTo(width, height * 0.39);
+  context.moveTo(left, -height * 0.15);
+  context.lineTo(left + span, height * 0.36);
   context.stroke();
-  const t = 0.31 + progress * 0.48;
+  const x = stageX(width * 0.70, travel * 0.22, width, 42);
+  const t = (x - left) / span;
   context.save();
-  context.translate(left + span * t, height * 0.39 * t);
+  context.translate(x, height * (-0.15 + 0.51 * t));
   const scale = Math.min(width / 780, height / 390, 1.5);
   context.scale(scale, scale);
   context.fillStyle = "#44606b";
   context.fillRect(-1.5, 0, 3, 10);
+  context.fillStyle = "#855a51";
+  roundedRect(context, -12, 12, 28, 19, 6);
+  context.fill();
   context.fillStyle = "#db7667";
   roundedRect(context, -14, 9, 28, 19, 6);
   context.fill();
@@ -227,8 +283,7 @@ function drawAlpineValley(
   context: CanvasRenderingContext2D,
   width: number,
   height: number,
-  progress: number,
-  travel = 0,
+  travel: number,
 ): void {
   const sky = context.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, "#83b4ce");
@@ -236,13 +291,10 @@ function drawAlpineValley(
   sky.addColorStop(1, "#f5fbfb");
   context.fillStyle = sky;
   context.fillRect(0, 0, width, height);
-  context.fillStyle = "#f4faf6";
-  context.beginPath();
-  context.arc(width * 0.70, height * 0.24, Math.min(width * 0.08, height * 0.12), 0, Math.PI * 2);
-  context.fill();
+  drawPaperSky(context, width, height, travel);
   drawRidges(context, width, height, travel);
-  drawGondola(context, width, height, progress);
-  drawHill(context, width, height * 0.78, height * 0.034, "#c2dae1", 51, height);
+  drawGondola(context, width, height, travel);
+  drawHill(context, width, height * 0.78, height * 0.034, "#c2dae1", 51 + travel * 0.36, height);
   const spacing = Math.max(18, Math.min(44, width * 0.038));
   const treeScroll = travel * 0.36;
   for (let i = Math.floor(treeScroll / spacing) - 1; i < Math.ceil((width + treeScroll) / spacing) + 1; i++) {
@@ -250,9 +302,8 @@ function drawAlpineValley(
     const size = Math.min(height * 0.23, spacing * 2.3) * (0.72 + Math.cos(i * 2.4) * 0.24);
     drawPine(context, x, height * 0.87 + size * 0.12, size, "#436e78");
   }
-  drawHill(context, width, height * 0.87, height * 0.022, "#eaf3f3", 140, height);
-  const village = width + 300;
-  const chaletX = ((width * 0.79 - travel * 0.36 + 150) % village + village) % village - 150;
+  drawHill(context, width, height * 0.87, height * 0.022, "#eaf3f3", 140 + travel * 0.36, height);
+  const chaletX = stageX(width * 0.79, treeScroll, width, 150);
   drawChalet(context, chaletX, height * 0.91, Math.min(width / 750, height / 350, 1.1));
 }
 
@@ -384,6 +435,10 @@ function drawLabel(
   );
 }
 
+export function cameraScreens(progress: number, runout: number) {
+  return progress * 4.8 + (1 - (1 - runout) ** 2) * 0.31;
+}
+
 export function drawRaceScene(
   context: CanvasRenderingContext2D,
   options: RaceSceneOptions,
@@ -417,14 +472,21 @@ export function drawRaceScene(
   // The camera follows the pack. The finish stays planted in the snow while the
   // camera continues into the runout far enough for the last skier to cross.
   const settle = 1 - (1 - runout) ** 2;
-  const camera = width * (p * 4.8 + settle * 0.31);
-  const sceneTravel = reducedMotion ? 0 : camera;
-  drawAlpineValley(context, width, top + drop + 2, reducedMotion ? 0 : p, sceneTravel * 2.4);
+  const screens = cameraScreens(p, runout);
+  const camera = width * screens;
+  const sceneTravel = width * (options.sceneryScreens ?? (reducedMotion ? 0 : screens));
+  const gateTravel = ambientTravel(width, options.gateSeconds ?? 0);
+  drawAlpineValley(context, width, top + drop + 2, sceneTravel * 2.4 + gateTravel);
   context.save();
   context.transform(1, grade, 0, 1, 0, 0);
   const snow = context.createLinearGradient(0, top, 0, foot);
   snow.addColorStop(0, "#f5faf9");
   snow.addColorStop(1, "#c8e0e8");
+  const lip = Math.min(7 * artScale, height * 0.01);
+  context.fillStyle = "#7a9ba8";
+  context.fillRect(0, top - lip, width, lip + 1);
+  context.fillStyle = "#e3d3b9";
+  context.fillRect(0, top - lip * 0.5, width, lip);
   context.fillStyle = snow;
   context.fillRect(0, top, width, height);
   // Short wind lips and small paired course pennants, not painted racing lanes.
@@ -553,22 +615,18 @@ export function drawLobbyScene(
   timeMs: number,
 ): void {
   const horizon = height * 0.82;
-  drawAlpineValley(context, width, horizon, 0);
+  const travel = ambientTravel(width, timeMs / 1000);
+  const near = travel * 0.12;
+  drawAlpineValley(context, width, horizon, travel);
   context.fillStyle = "#eaf3f3";
   context.fillRect(0, horizon, width, height - horizon);
-  context.save();
-  context.scale(width, height);
-  context.fillStyle = "#bbd2dc";
-  context.beginPath();
-  context.moveTo(0.72, 0.75);
-  context.bezierCurveTo(0.30, 0.81, 0.88, 0.85, 0.08, 1);
-  context.lineTo(0.52, 1);
-  context.bezierCurveTo(0.95, 0.84, 0.42, 0.82, 0.73, 0.75);
-  context.fill();
-  context.restore();
-  drawChalet(context, width * 0.33, height * 0.84, Math.min(width / 880, height / 680, 1.4));
+  drawHill(context, width, height * 0.83, height * 0.023, "#d4e4e6", near + 76, height);
+  drawHill(context, width, height * 0.91, height * 0.034, "#a9c5ce", near + 140, height);
+  drawHill(context, width, height * 0.919, height * 0.034, "#f5f7ea", near + 147, height);
+  drawChalet(context, stageX(width * 0.33, near, width, 104), height * 0.84, Math.min(width / 880, height / 680, 1.4));
   for (const [x, y, size] of [[0.08, 0.88, 0.14], [0.14, 0.85, 0.09], [0.96, 0.94, 0.22], [0.015, 0.95, 0.24]]) {
-    drawPine(context, width * x, height * y, Math.min(height, width) * size, "#335961");
+    const h = Math.min(height, width) * size;
+    drawPine(context, stageX(width * x, near, width, h * 0.34), height * y, h, "#335961");
   }
   drawSnow(context, width, height, timeMs, width < 600 ? 22 : 52);
 }
@@ -592,8 +650,9 @@ export function drawVideoEndCard(
   winnerLogin: string,
   winnerTotal: number,
   siteUrl: string,
+  timeMs: number,
 ): void {
-  drawLobbyScene(context, width, height, 0);
+  drawLobbyScene(context, width, height, timeMs);
   context.fillStyle = "rgba(242,249,250,0.82)";
   roundedRect(context, width * 0.06, height * 0.24, width * 0.88, height * 0.56, width * 0.035);
   context.fill();

@@ -6,7 +6,7 @@ Up to 10 players enter GitHub usernames and pick any date range. Each becomes a 
 ## Look and feel
 - The look is calm, cozy and storybook-like, inspired by Fledgling (`burkeholland/fledglingv3`). It uses a soft palette, cream serif type and gentle UI.
 - The game is **2D, drawn in code** on an HTML Canvas, with flat layered shapes and no painted art. `mocks/03-race-alpine-flat-small-track.png` shows how realistic that is.
-- The launch world is **Alpine Winter**: flat layered mountains, triangle pines, a chalet and falling snow.
+- The launch world is **Alpine Winter**: a moving paper stage with three raised mountain silhouettes, folded snowcaps, pines and a chalet. Ambient motion begins in the lobby and continues through the countdown and podium; a scenery control and the system reduced-motion setting allow a still set.
 - Later worlds could include Seaside Circuit, Classic Speedway, Downtown at Dusk and Desert Rally. See `mocks/world-*.png`.
 
 ## Race screen

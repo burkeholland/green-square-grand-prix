@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
-import { drawRaceScene } from "../canvas/alpine";
+import { cameraScreens, drawRaceScene } from "../canvas/alpine";
 import type { RaceFrame } from "../types";
+import { useSceneryMotion } from "./SceneryMotion";
 
 interface RaceCanvasProps {
   frame: RaceFrame;
@@ -14,6 +15,9 @@ export function RaceCanvas({ frame, runout, onLeaderChange }: RaceCanvasProps) {
   const runoutRef = useRef(runout);
   const leaderCallbackRef = useRef(onLeaderChange);
   const lastLeaderRef = useRef<string | null>(null);
+  const playing = useSceneryMotion();
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
 
   frameRef.current = frame;
   runoutRef.current = runout;
@@ -25,9 +29,12 @@ export function RaceCanvas({ frame, runout, onLeaderChange }: RaceCanvasProps) {
     const context = canvas.getContext("2d");
     if (!context) return;
 
-    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
     let animation = 0;
-    const tick = () => {
+    let previousTime: number | undefined;
+    let previousCamera = 0;
+    let sceneryScreens = 0;
+    let gateSeconds = 0;
+    const tick = (now: number) => {
       const bounds = canvas.getBoundingClientRect();
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.floor(bounds.width));
@@ -38,6 +45,13 @@ export function RaceCanvas({ frame, runout, onLeaderChange }: RaceCanvasProps) {
       }
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       const frame = frameRef.current;
+      const camera = cameraScreens(frame.raceProgress, runoutRef.current);
+      if (playingRef.current) {
+        sceneryScreens += camera - previousCamera;
+        if (frame.raceProgress === 0) gateSeconds += (now - (previousTime ?? now)) / 1000;
+      }
+      previousTime = now;
+      previousCamera = camera;
       if (frame.leaderLogin !== lastLeaderRef.current) {
         if (lastLeaderRef.current && frame.leaderLogin) {
           leaderCallbackRef.current?.(frame.leaderLogin);
@@ -49,7 +63,9 @@ export function RaceCanvas({ frame, runout, onLeaderChange }: RaceCanvasProps) {
         height,
         frame,
         runout: runoutRef.current,
-        reducedMotion: motionPreference.matches,
+        reducedMotion: !playingRef.current,
+        gateSeconds,
+        sceneryScreens,
         compact: width < 620,
       });
       animation = requestAnimationFrame(tick);

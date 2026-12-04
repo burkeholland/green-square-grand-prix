@@ -177,6 +177,18 @@
     background: var(--cream);
   }
 
+  .scenery-actions {
+    display: flex;
+    justify-self: end;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .scenery-toggle {
+    width: 40px;
+    padding: 0;
+  }
+
   .eyebrow {
     display: inline-flex;
     align-items: center;
@@ -278,7 +290,7 @@
 
   .lobby-vignette {
     z-index: -1;
-    background: linear-gradient(105deg, rgba(239, 248, 250, 0.76), transparent 68%);
+    background: radial-gradient(ellipse at 14% 43%, rgba(239, 248, 250, 0.82), rgba(239, 248, 250, 0.56) 24%, transparent 62%);
   }
 
   .lobby-header {
@@ -715,7 +727,7 @@
     z-index: 4;
     display: grid;
     height: 70px;
-    grid-template-columns: minmax(200px, 1fr) auto minmax(190px, 1fr) 38px;
+    grid-template-columns: minmax(200px, 1fr) auto minmax(140px, 1fr) auto;
     gap: 20px;
     align-items: center;
     padding: 0 26px;
@@ -772,10 +784,12 @@
     transition: width 80ms linear;
   }
 
-  .race-sound-button {
+  .race-sound-button,
+  .race-header .scenery-toggle {
     display: grid;
     width: 36px;
     height: 36px;
+    min-height: 36px;
     color: #345e66;
     background: #d7e7e4;
     border: 0;
@@ -1789,7 +1803,7 @@
 
     .race-header {
       height: 62px;
-      grid-template-columns: 1fr auto 38px;
+      grid-template-columns: 1fr minmax(0, auto) auto;
       gap: 10px;
       padding: 0 14px;
     }
@@ -1800,7 +1814,7 @@
     }
 
     .race-header-progress {
-      width: min(55vw, 260px);
+      width: min(43vw, 260px);
     }
 
     .race-progress-track {

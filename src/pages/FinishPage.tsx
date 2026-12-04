@@ -13,6 +13,7 @@ import { useMemo, useState } from "react";
 import { SkierArt } from "../components/SkierArt";
 import { Logo } from "../components/Logo";
 import { SceneryCanvas } from "../components/SceneryCanvas";
+import { SceneryMotionButton } from "../components/SceneryMotion";
 import { ShareSheet } from "../components/ShareSheet";
 import { VideoDialog } from "../components/VideoDialog";
 import { raceQueryString, raceReplayUrl } from "../lib/apiClient";
@@ -74,13 +75,16 @@ export function FinishPage({ data, query, onRaceAgain }: FinishPageProps) {
           <i />
           <span>{formatCompactRange(data.from, data.to)}</span>
         </div>
-        <button
-          className="icon-text-button icon-text-button--cream"
-          onClick={() => setShareOpen(true)}
-        >
-          <Share2 size={17} />
-          Share
-        </button>
+        <div className="scenery-actions">
+          <SceneryMotionButton />
+          <button
+            className="icon-text-button icon-text-button--cream"
+            onClick={() => setShareOpen(true)}
+          >
+            <Share2 size={17} />
+            Share
+          </button>
+        </div>
       </header>
 
       <section className="finish-content">

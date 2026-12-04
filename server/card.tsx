@@ -9,7 +9,7 @@ import {
 } from "./contributions.ts";
 import { frauncesFontData } from "./fonts/fraunces.ts";
 import { skiGear, skierTop } from "../src/lib/skierArt.ts";
-import { ridges } from "../src/lib/alpineArt.ts";
+import { paperRanges } from "../src/lib/alpineArt.ts";
 
 function MiniSkier({ player, bib }: { player: Player; bib: number }) {
   return (
@@ -172,7 +172,13 @@ function Card({
         }}
       />
       <svg width="1200" height="470" viewBox="0 0 1200 190" preserveAspectRatio="none" style={{ position: "absolute", left: 0, bottom: 0 }}>
-        {ridges.map(([fill, d]) => <path key={fill} fill={fill} d={d} />)}
+        {paperRanges.map(({ faces, offsetY, lift }) => (
+          <g key={faces[0][1]} transform={`translate(0 ${offsetY})`}>
+            <path d={faces[0][1]} transform={`translate(${15 * lift} ${3.5 * lift})`} fill="#294556" opacity="0.27" />
+            <path d={faces[0][1]} transform={`translate(${4 * lift} ${-0.75 * lift})`} fill="#d9c7a6" />
+            {faces.map(([fill, d]) => <path key={d} fill={fill} d={d} />)}
+          </g>
+        ))}
       </svg>
       <div
         style={{

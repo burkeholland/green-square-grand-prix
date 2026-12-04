@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const demoUrl =
   "/race?u=burkeholland%2Coctocat%2Csindresorhus%2Ctorvalds&from=2026-01-01&to=2026-12-03&world=alpine&demo=1";
@@ -109,12 +109,49 @@ test("both skiers descend from the gate, pass without reversing, and ski through
   await expect(page.getByRole("heading", { name: "closer wins." })).toBeVisible();
 });
 
+// Read the first row of the folded ivory snowcap, rather than detecting snowflakes
+// or the UI. This landmark belongs to the raised summit and moves with it.
+function summitX(canvas: Locator) {
+  return canvas.evaluate((el: HTMLCanvasElement) => {
+    const { width, height } = el;
+    const pixels = el.getContext("2d")!.getImageData(0, 0, width, Math.ceil(height * 0.5)).data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] === 255 && pixels[i + 1] === 244 && pixels[i + 2] === 221) return ((i / 4) % width) / width;
+    }
+    throw new Error("Missing raised summit");
+  });
+}
+
+test("the lobby summit travels before setup and stays put when scenery is paused", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/");
+  const scene = page.locator(".lobby-backdrop");
+  const first = await summitX(scene);
+  await page.clock.runFor(800);
+  expect(first - await summitX(scene)).toBeGreaterThan(0.022);
+  await page.getByRole("button", { name: "Pause scenery" }).click();
+  const paused = await summitX(scene);
+  await page.clock.runFor(500);
+  expect(await summitX(scene)).toBe(paused);
+  await page.getByRole("button", { name: "Play scenery" }).click();
+  await page.clock.runFor(700);
+  expect(paused - await summitX(scene)).toBeGreaterThan(0.018);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.getByRole("button", { name: "Play scenery" })).toBeVisible();
+  const still = await summitX(scene);
+  await page.clock.runFor(500);
+  expect(await summitX(scene)).toBe(still);
+});
+
 test("the paper peaks slide faster than the near pines and both stop for reduced motion", async ({ page }) => {
   await page.clock.install();
   await page.goto(demoUrl);
   const canvas = page.getByTestId("race-canvas");
   await expect(canvas).toBeVisible();
-  await page.clock.runFor(3_200);
+  const atGate = await summitX(canvas);
+  await page.clock.runFor(500);
+  expect(atGate - await summitX(canvas)).toBeGreaterThan(0.01);
+  await page.clock.runFor(2_700);
   const readStrips = () => canvas.evaluate((el: HTMLCanvasElement) => {
     const { width, height } = el;
     const pixels = el.getContext("2d")!.getImageData(0, 0, width, height).data;
@@ -151,6 +188,9 @@ test("the paper peaks slide faster than the near pines and both stop for reduced
   const still = await readStrips();
   await page.clock.runFor(192);
   expect(await readStrips()).toEqual(still);
+  await page.getByRole("button", { name: "Play scenery" }).click();
+  await page.clock.runFor(192);
+  expect((await readStrips())[0]).not.toEqual(still[0]);
 });
 
 test("an empty race offers a new window instead of crowning a winner", async ({ page }) => {

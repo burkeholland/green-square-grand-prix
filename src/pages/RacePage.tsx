@@ -1,4 +1,5 @@
 import { Flag, LoaderCircle, Volume2, VolumeX } from "lucide-react";
+import { SceneryMotionButton } from "../components/SceneryMotion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Logo } from "../components/Logo";
@@ -225,14 +226,17 @@ export function RacePage() {
             <span style={{ width: `${progress * 100}%` }} />
           </div>
         </div>
-        <button
-          type="button"
-          className="race-sound-button"
-          onClick={() => setSoundOn((current) => !current)}
-          aria-label={soundOn ? "Mute race sounds" : "Turn on race sounds"}
-        >
-          {soundOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
-        </button>
+        <div className="scenery-actions">
+          <SceneryMotionButton />
+          <button
+            type="button"
+            className="race-sound-button"
+            onClick={() => setSoundOn((current) => !current)}
+            aria-label={soundOn ? "Mute race sounds" : "Turn on race sounds"}
+          >
+            {soundOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          </button>
+        </div>
       </header>
 
       <section className="race-stage" aria-label="Downhill ski course">

@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import { LobbyPage } from "./pages/LobbyPage";
 import { RacePage } from "./pages/RacePage";
+import { SceneryMotionProvider } from "./components/SceneryMotion";
 
 function RouteEffects() {
   const { pathname } = useLocation();
@@ -19,11 +20,13 @@ export default function App() {
   return (
     <BrowserRouter>
       <RouteEffects />
-      <Routes>
-        <Route path="/" element={<LobbyPage />} />
-        <Route path="/race" element={<RacePage />} />
-        <Route path="*" element={<LobbyPage />} />
-      </Routes>
+      <SceneryMotionProvider>
+        <Routes>
+          <Route path="/" element={<LobbyPage />} />
+          <Route path="/race" element={<RacePage />} />
+          <Route path="*" element={<LobbyPage />} />
+        </Routes>
+      </SceneryMotionProvider>
     </BrowserRouter>
   );
 }

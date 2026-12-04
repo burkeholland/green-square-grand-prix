@@ -5,8 +5,10 @@ pick any date range, and watch a pack of woodland skiers race down a mountain.
 The finish can be replayed or exported as a social card and a
 vertical or square video.
 
-From the start gate to the podium, the Alps are drawn in layers like cut paper:
-the peaks sweep past faster than the near snowbanks. Every skier glides, even on
+The Alps start moving in the lobby. Three mountain cutouts slide past one another,
+with folded snowcaps, exposed card edges, and shadows. The far peaks pass faster
+than the near pines. Use **Pause scenery** to hold the set still; reduced-motion
+preferences start it paused. Every skier glides, even on
 quiet days. Contributions decide who pulls ahead; a pass never sends a skier
 backward. Empty dates are skipped and busy days get more time on screen.
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { drawLobbyScene } from "../canvas/alpine";
+import { useSceneryMotion } from "./SceneryMotion";
 
 interface SceneryCanvasProps {
   className?: string;
@@ -7,6 +8,8 @@ interface SceneryCanvasProps {
 
 export function SceneryCanvas({ className }: SceneryCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const elapsed = useRef(0);
+  const playing = useSceneryMotion();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -19,23 +22,38 @@ export function SceneryCanvas({ className }: SceneryCanvasProps) {
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.floor(bounds.width));
       const height = Math.max(1, Math.floor(bounds.height));
-      if (canvas.width !== width * ratio || canvas.height !== height * ratio) {
-        canvas.width = width * ratio;
-        canvas.height = height * ratio;
+      if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
       }
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       drawLobbyScene(context, width, height, time);
     };
 
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let animation = 0;
+    let previous: number | undefined;
     const tick = (time: number) => {
-      render(reducedMotion ? 0 : time);
-      if (!reducedMotion) animation = requestAnimationFrame(tick);
+      elapsed.current += time - (previous ?? time);
+      previous = time;
+      render(elapsed.current);
+      animation = requestAnimationFrame(tick);
     };
-    animation = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(animation);
-  }, []);
+    const sync = () => {
+      cancelAnimationFrame(animation);
+      previous = undefined;
+      render(elapsed.current);
+      if (playing && !document.hidden) animation = requestAnimationFrame(tick);
+    };
+    const resize = new ResizeObserver(() => render(elapsed.current));
+    resize.observe(canvas);
+    document.addEventListener("visibilitychange", sync);
+    sync();
+    return () => {
+      cancelAnimationFrame(animation);
+      resize.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [playing]);
 
   return <canvas ref={canvasRef} className={className} aria-hidden="true" />;
 }

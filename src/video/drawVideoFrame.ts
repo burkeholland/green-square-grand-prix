@@ -216,6 +216,7 @@ export function drawVideoFrame(
       ranked[0].login,
       ranked[0].total,
       window.location.origin,
+      elapsed * 1000,
     );
   }
 }
