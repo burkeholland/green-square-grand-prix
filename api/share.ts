@@ -49,7 +49,7 @@ export default function handler(
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Green Square Grand Prix" />
     <meta property="og:title" content="${safeTitle}" />
-    <meta property="og:description" content="Watch the race, see the podium, and challenge the field." />
+    <meta property="og:description" content="Watch the skiers race downhill, see the podium, and challenge the field." />
     <meta property="og:url" content="${safeReplay}" />
     <meta property="og:image" content="${safeCard}" />
     <meta property="og:image:secure_url" content="${safeCard}" />

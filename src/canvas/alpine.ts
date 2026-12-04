@@ -1,17 +1,17 @@
 import type { RaceFrame } from "../types";
 import { formatNumber } from "../lib/raceMath";
-import { racerBody, wheelCenters } from "../lib/racerArt";
+import { skiGear, skierTop, type Piece } from "../lib/skierArt";
 import { ridges } from "../lib/alpineArt";
 
 interface RaceSceneOptions {
   width: number;
   height: number;
   frame: RaceFrame;
-  timeMs: number;
   compact?: boolean;
   showLabels?: boolean;
   artScale?: number;
   runout?: number;
+  reducedMotion?: boolean;
 }
 
 export function roundedRect(
@@ -93,16 +93,24 @@ let ridgePaths: Path2D[] | undefined;
 function drawRidges(ctx: CanvasRenderingContext2D, width: number, height: number, travel: number) {
   const paths = ridgePaths ??= ridges.map(([, d]) => new Path2D(d));
   const panorama = Math.max(width, height * 1.75);
-  ctx.save();
-  ctx.translate((width - panorama) * 0.5, 0);
-  ctx.scale(panorama / 1200, height / 190);
-  ctx.translate(-travel * 19, 0);
-  ridges.forEach(([color], i) => {
-    if (i === 2) ctx.translate(-travel * 36, 0);
-    ctx.fillStyle = color;
-    ctx.fill(paths[i]);
-  });
-  ctx.restore();
+  // Slide two strips of cut paper behind the slope. Alternate mirrored tiles to join their edges.
+  for (const [first, end, rate] of [[0, 2, 1], [2, ridges.length, 0.62]]) {
+    const scroll = (panorama - width) / 2 + travel * rate;
+    for (let tile = Math.floor(scroll / panorama); tile < Math.ceil((scroll + width) / panorama); tile++) {
+      ctx.save();
+      const flip = tile % 2 !== 0;
+      ctx.translate(tile * panorama - scroll + (flip ? panorama : 0), 0);
+      ctx.scale((flip ? -1 : 1) * panorama / 1200, height / 190);
+      ctx.beginPath();
+      ctx.rect(0, 0, 1200.5, 200);
+      ctx.clip();
+      for (let i = first; i < end; i++) {
+        ctx.fillStyle = ridges[i][0];
+        ctx.fill(paths[i]);
+      }
+      ctx.restore();
+    }
+  }
 }
 
 function drawChalet(
@@ -220,6 +228,7 @@ function drawAlpineValley(
   width: number,
   height: number,
   progress: number,
+  travel = 0,
 ): void {
   const sky = context.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, "#83b4ce");
@@ -231,17 +240,20 @@ function drawAlpineValley(
   context.beginPath();
   context.arc(width * 0.70, height * 0.24, Math.min(width * 0.08, height * 0.12), 0, Math.PI * 2);
   context.fill();
-  drawRidges(context, width, height, progress);
+  drawRidges(context, width, height, travel);
   drawGondola(context, width, height, progress);
   drawHill(context, width, height * 0.78, height * 0.034, "#c2dae1", 51, height);
   const spacing = Math.max(18, Math.min(44, width * 0.038));
-  for (let i = 0; i < Math.ceil(width / spacing) + 6; i++) {
-    const x = (i - 1 + 0.37 * Math.sin(i * 2.13)) * spacing - progress * spacing * 3;
+  const treeScroll = travel * 0.36;
+  for (let i = Math.floor(treeScroll / spacing) - 1; i < Math.ceil((width + treeScroll) / spacing) + 1; i++) {
+    const x = (i + 0.37 * Math.sin(i * 2.13)) * spacing - treeScroll;
     const size = Math.min(height * 0.23, spacing * 2.3) * (0.72 + Math.cos(i * 2.4) * 0.24);
     drawPine(context, x, height * 0.87 + size * 0.12, size, "#436e78");
   }
   drawHill(context, width, height * 0.87, height * 0.022, "#eaf3f3", 140, height);
-  drawChalet(context, width * (0.79 - progress * 0.055), height * 0.91, Math.min(width / 750, height / 350, 1.1));
+  const village = width + 300;
+  const chaletX = ((width * 0.79 - travel * 0.36 + 150) % village + village) % village - 150;
+  drawChalet(context, chaletX, height * 0.91, Math.min(width / 750, height / 350, 1.1));
 }
 
 function drawFinishLine(
@@ -261,107 +273,73 @@ function drawFinishLine(
   }
 }
 
-const bodyPaths = new Map<ReturnType<typeof racerBody>, Path2D[]>();
+const paperPaths = new Map<readonly Piece[], Path2D[]>();
 
-export function drawCar(
+function drawPieces(ctx: CanvasRenderingContext2D, pieces: readonly Piece[], color: string) {
+  let paths = paperPaths.get(pieces);
+  if (!paths) {
+    paths = pieces.map(([, d]) => new Path2D(d));
+    paperPaths.set(pieces, paths);
+  }
+  pieces.forEach(([fill], i) => {
+    ctx.fillStyle = fill === "paint" ? color : fill;
+    ctx.fill(paths[i]);
+  });
+}
+
+export function drawSkier(
   context: CanvasRenderingContext2D,
   centerX: number,
   centerY: number,
   width: number,
   color: string,
-  number: number,
-  timeMs = 0,
-  moving = false,
-  wheelAngle = 0,
+  bib: number,
+  pitch = 0,
+  lean = 0,
 ): void {
   const scale = width / 120;
-  const yBob = moving ? Math.sin(timeMs * 0.02 + Number(number)) * 0.65 * scale : 0;
-
   context.save();
-  context.translate(centerX, centerY + yBob);
+  context.translate(centerX, centerY);
+  context.rotate(pitch);
   context.scale(scale, scale);
-
-  context.fillStyle = "rgba(21, 42, 48, 0.18)";
+  context.fillStyle = "rgba(56, 93, 113, 0.19)";
   context.beginPath();
-  context.ellipse(0, 24, 55, 6, 0, 0, Math.PI * 2);
+  context.ellipse(-3, 5, 53, 4, 0, 0, Math.PI * 2);
   context.fill();
-
-  const layers = racerBody(number);
-  let paths = bodyPaths.get(layers);
-  if (!paths) {
-    paths = layers.map(([, path]) => new Path2D(path));
-    bodyPaths.set(layers, paths);
-  }
-  layers.forEach(([fill], index) => {
-    context.fillStyle = fill === "paint" ? color : fill;
-    context.fill(paths[index]);
-  });
-  wheelCenters.forEach((wheelX) => {
-    context.fillStyle = "#263c48";
-    context.beginPath();
-    context.arc(wheelX, 13, 14, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = "#ece3cf";
-    context.beginPath();
-    context.arc(wheelX, 13, 8, 0, Math.PI * 2);
-    context.fill();
-    const angle = wheelAngle;
-    context.strokeStyle = "#576773";
-    context.lineWidth = 2.5;
-    context.beginPath();
-    context.moveTo(wheelX - 6 * Math.cos(angle), 13 - 6 * Math.sin(angle));
-    context.lineTo(wheelX + 6 * Math.cos(angle), 13 + 6 * Math.sin(angle));
-    context.stroke();
-    context.fillStyle = "#69747a";
-    context.beginPath();
-    context.arc(wheelX, 13, 3, 0, Math.PI * 2);
-    context.fill();
-  });
+  drawPieces(context, skiGear, color);
+  context.translate(-13, -35);
+  context.rotate(lean * 0.13);
+  context.translate(13, 35);
+  drawPieces(context, skierTop(bib), color);
   context.fillStyle = "#263e46";
-  context.font = "bold 15px Georgia, serif";
+  context.font = "bold 10px system-ui, sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillText(String(number), 9, 0.5);
+  context.fillText(String(bib), -5, -42);
   context.restore();
 }
 
-function drawMotion(
-  context: CanvasRenderingContext2D,
-  centerX: number,
-  centerY: number,
-  carWidth: number,
-  intensity: number,
-  timeMs: number,
-): void {
-  if (intensity <= 0.04) return;
-  context.save();
-  context.strokeStyle = "rgba(248, 252, 252, 0.72)";
-  context.lineWidth = Math.max(1.5, carWidth * 0.018);
-  context.lineCap = "round";
-  for (let index = 0; index < 3; index += 1) {
-    const wobble = Math.sin(timeMs * 0.015 + index * 2.4) * 4;
-    const length = carWidth * (0.28 + index * 0.12) * intensity;
-    context.beginPath();
-    context.moveTo(centerX - carWidth * 0.62 - length, centerY - 8 + index * 8 + wobble);
-    context.lineTo(centerX - carWidth * 0.55, centerY - 8 + index * 8 + wobble);
-    context.stroke();
+function powderWake(ctx: CanvasRenderingContext2D, size: number, phase: number, speed: number) {
+  ctx.save();
+  const opacity = ctx.globalAlpha;
+  ctx.scale(size / 120, size / 120);
+  const length = 65 + Math.min(speed, 2) * 25;
+  ctx.fillStyle = "rgba(255,255,255,0.84)";
+  ctx.beginPath();
+  ctx.moveTo(-13, 2);
+  ctx.quadraticCurveTo(-55, -3, -length, -16);
+  ctx.quadraticCurveTo(-length + 18, -5, -length - 12, -9);
+  ctx.quadraticCurveTo(-62, 6, -13, 2);
+  ctx.fill();
+  for (let i = 0; i < 7; i++) {
+    const p = (phase * 2 + i * 0.31) % 1;
+    const x = -24 - p * length;
+    const y = -4 - Math.sin(Math.PI * p) * (8 + (i % 3) * 4);
+    ctx.globalAlpha = opacity * (1 - p);
+    polygon(ctx, [[x, y], [x - 3 - i % 4, y - 2], [x - 4, y + 2]]);
+    ctx.fill();
   }
-
-  context.fillStyle = "rgba(255, 255, 255, 0.86)";
-  for (let index = 0; index < 9; index += 1) {
-    const phase = (timeMs * 0.05 + index * 17) % (carWidth * 0.75);
-    const spread = (index % 4) * 3 - 4;
-    context.beginPath();
-    context.arc(
-      centerX - carWidth * 0.46 - phase,
-      centerY + 13 + spread,
-      1.5 + (index % 3),
-      0,
-      Math.PI * 2,
-    );
-    context.fill();
-  }
-  context.restore();
+  ctx.restore();
 }
 
 function drawLabel(
@@ -414,94 +392,134 @@ export function drawRaceScene(
     width,
     height,
     frame,
-    timeMs,
     compact = false,
     showLabels = true,
     artScale = 1,
     runout = 0,
+    reducedMotion = false,
   } = options;
   context.clearRect(0, 0, width, height);
-  const trackTop = height * 0.25;
-  const trackBottom = height * 0.92;
-  drawAlpineValley(context, width, trackTop, frame.raceProgress);
-  drawSnow(context, width, trackTop, timeMs, compact ? 15 : 34);
-  context.fillStyle = "#e8f1f3";
-  context.fillRect(0, trackTop, width, height - trackTop);
-  const laneCount = Math.max(1, frame.players.length);
-  const laneHeight = (trackBottom - trackTop) / laneCount;
-  const finishX = width - Math.max(24, width * 0.04);
-  const fontSize = Math.min(14 * artScale, laneHeight * 0.21);
-  const labelHeight = showLabels ? fontSize * 1.75 + 3 : 0;
-  const carWidth = Math.min(width * (artScale > 1 ? 0.24 : 0.14), (laneHeight * 0.94 - labelHeight) / 0.73, (compact ? 85 : 130) * artScale);
-  const axleY = (laneHeight + labelHeight + carWidth * 0.24) / 2;
-  const startX = carWidth * 0.5 + Math.max(12, width * 0.018);
-  const nose = carWidth * 56 / 120;
-  const travel = finishX - nose - startX;
-  const coast = (width - finishX - 5) * (1 - (1 - runout) ** 2);
-
-  for (let index = 0; index < laneCount; index += 1) {
-    const y = trackTop + laneHeight * index;
-    if (index % 2 === 0) {
-      context.fillStyle = "#d9e8ed";
-      context.fillRect(0, y, width, laneHeight);
+  const top = height * 0.21;
+  const drop = Math.min(height * 0.20, width * 0.33);
+  const grade = drop / width;
+  const foot = height * 0.94 - drop;
+  const band = (foot - top) / Math.max(1, frame.players.length);
+  const sideLabels = band < 76 * artScale;
+  const font = Math.min(14 * artScale, band * (sideLabels ? 0.30 : 0.24));
+  const labelSpace = showLabels && !sideLabels ? font * 1.9 + 2 : 0;
+  const size = Math.min((band * 0.92 - labelSpace) / 0.97, width * (artScale > 1 ? 0.24 : 0.17), (compact ? 80 : 132) * artScale);
+  const startX = size * 0.51 + width * 0.025;
+  const line = width * 0.94;
+  const pitch = Math.atan(grade);
+  const tip = size / 120 * (62 * Math.cos(pitch) + 8 * Math.sin(pitch));
+  const course = line - tip - startX;
+  const p = frame.raceProgress;
+  // The camera follows the pack. The finish stays planted in the snow while the
+  // camera continues into the runout far enough for the last skier to cross.
+  const settle = 1 - (1 - runout) ** 2;
+  const camera = width * (p * 4.8 + settle * 0.31);
+  const sceneTravel = reducedMotion ? 0 : camera;
+  drawAlpineValley(context, width, top + drop + 2, reducedMotion ? 0 : p, sceneTravel * 2.4);
+  context.save();
+  context.transform(1, grade, 0, 1, 0, 0);
+  const snow = context.createLinearGradient(0, top, 0, foot);
+  snow.addColorStop(0, "#f5faf9");
+  snow.addColorStop(1, "#c8e0e8");
+  context.fillStyle = snow;
+  context.fillRect(0, top, width, height);
+  // Short wind lips and small paired course pennants, not painted racing lanes.
+  const spacing = Math.max(size * 2.1, width * 0.21);
+  const first = Math.floor(sceneTravel / spacing);
+  for (let i = first - 1; i <= first + Math.ceil(width / spacing) + 1; i++) {
+    const x = i * spacing - sceneTravel;
+    for (let j = 0; j < 3; j++) {
+      const y = top + (0.12 + j * 0.32 + Math.sin(i * 1.85 + j) * 0.075) * (foot - top);
+      const shift = spacing * (0.28 + j * 0.17);
+      context.fillStyle = "#bcd6e040";
+      context.beginPath();
+      context.moveTo(x + shift, y);
+      context.quadraticCurveTo(x + shift + spacing * 0.17, y - 5 * artScale, x + shift + spacing * 0.3, y - artScale);
+      context.quadraticCurveTo(x + shift + spacing * 0.16, y - artScale, x + shift, y + 2 * artScale);
+      context.fill();
     }
-    context.save();
-    context.strokeStyle = "#f7fbfb";
-    context.lineWidth = Math.max(1.2, height * 0.002);
-    context.setLineDash([Math.max(10, width * 0.016), Math.max(9, width * 0.013)]);
-    context.beginPath();
-    context.moveTo(0, y);
-    context.lineTo(width - 18, y);
-    context.stroke();
-    context.restore();
-    const boxY = y + axleY;
-    context.strokeStyle = "#9cb6c1";
-    context.lineWidth = 2;
-    context.beginPath();
-    context.moveTo(startX + nose - 9, boxY - carWidth * 0.17);
-    context.lineTo(startX + nose, boxY - carWidth * 0.17);
-    context.lineTo(startX + nose, boxY + carWidth * 0.20);
-    context.lineTo(startX + nose - 9, boxY + carWidth * 0.20);
-    context.stroke();
+    if (i % 2 === 0) {
+      const h = Math.min(top * 0.18, 30 * artScale);
+      context.fillStyle = "#5b7885";
+      context.fillRect(x, top - h, 2 * artScale, h);
+      context.fillStyle = i % 4 === 0 ? "#cb6859" : "#488499";
+      polygon(context, [[x, top - h], [x + h * 0.7, top - h * 0.88], [x, top - h * 0.55]]);
+      context.fill();
+    }
   }
-  drawFinishLine(context, finishX, trackTop, trackBottom);
-  const flagHeight = Math.min(trackTop * 0.26, 42);
-  context.fillStyle = "#456373";
-  context.fillRect(finishX - 1, trackTop - flagHeight, 2.5, flagHeight);
-  context.fillStyle = "#ce6657";
-  polygon(context, [[finishX, trackTop - flagHeight], [finishX - flagHeight * 0.85, trackTop - flagHeight * 0.8], [finishX, trackTop - flagHeight * 0.62]]);
-  context.fill();
+  const finishX = line + width * 4.8 - camera;
+  if (finishX < width) {
+    drawFinishLine(context, finishX, top, foot);
+    const h = Math.min(top * 0.26, 42 * artScale);
+    context.fillStyle = "#456373";
+    context.fillRect(finishX, top - h, 2.5 * artScale, h);
+    context.fillStyle = "#ba5148";
+    polygon(context, [[finishX, top - h], [finishX - h, top - h * 0.9], [finishX, top - h * 0.48]]);
+    context.fill();
+  }
+  context.restore();
   frame.players.forEach((entry) => {
-    const laneY = trackTop + laneHeight * entry.lane + axleY;
-    const distance = (travel + coast) * entry.progress;
-    const centerX = startX + distance;
-    const moving = entry.progress > 0 && (frame.raceProgress < 1 || (runout > 0 && runout < 1)) && timeMs !== 0;
-    if (moving) drawMotion(context, centerX, laneY, carWidth, Math.min(1.35, entry.speed * 0.8), timeMs);
-    drawCar(context, centerX, laneY, carWidth, entry.player.color, entry.lane + 1, timeMs, moving,
-      timeMs !== 0 ? distance / (carWidth * 14 / 120) : 0);
-    if (showLabels) {
-      drawLabel(context, centerX, laneY - carWidth * 0.49 - fontSize * 0.87 - 2,
-        entry.player.login, entry.rank, entry.total, width, entry.player.color, fontSize);
+    const x = startX + course * entry.progress + width * 0.035 * settle;
+    const base = top + band * (entry.lane + 0.5) + (labelSpace + size * 0.84) / 2;
+    const wavelength = Math.max(width * 0.19, size * 2.8);
+    const phaseAt = (at: number) => (at + sceneTravel) * Math.PI * 2 / wavelength + entry.lane * 1.9;
+    const amp = reducedMotion ? 0 : Math.min(size * 0.09, band * 0.045);
+    const elevation = (at: number) => base + at * grade + Math.sin(phaseAt(at)) * amp;
+    const y = elevation(x);
+    const length = Math.min(camera + x - startX, size * 2.45);
+    if (length > 1 && !reducedMotion) {
+      context.save();
+      context.strokeStyle = "#99b8c5";
+      context.lineWidth = Math.max(1, size * 0.02);
+      context.lineCap = "round";
+      for (const edge of [-0.045, 0.012]) {
+        context.beginPath();
+        for (let i = 0; i <= 18; i++) {
+          const at = x - length * (1 - i / 18);
+          const gy = elevation(at) + edge * size;
+          if (!i) context.moveTo(at, gy); else context.lineTo(at, gy);
+        }
+        context.stroke();
+      }
+      context.translate(x, y);
+      context.rotate(pitch);
+      context.globalAlpha = Math.min(1, p * 60) * (1 - runout);
+      powderWake(context, size, (p * 30 + settle * 2 + entry.lane * 0.27), entry.speed);
+      context.restore();
+    }
+    drawSkier(context, x, y, size, entry.player.color, entry.lane + 1, pitch,
+      reducedMotion ? 0 : Math.cos(phaseAt(x)) * Math.min(1, p * 45) * (1 - runout));
+    if (showLabels && sideLabels) {
+      // Move the tag beside the skier in crowded fields. Stacking the two would
+      // shrink ten skiers on a phone to the size of their rank badges.
+      const onRight = x < width / 2;
+      const left = onRight ? x + size * 0.5 : 0;
+      const room = onRight ? width - left : x - size * 0.5;
+      context.save();
+      context.translate(left, 0);
+      drawLabel(context, onRight ? 0 : room, y - size * 0.35,
+        entry.player.login, entry.rank, entry.total, room, entry.player.color, font);
+      context.restore();
+    } else if (showLabels) {
+      drawLabel(context, x, y - size * 0.9 - font * 0.88 - 1,
+        entry.player.login, entry.rank, entry.total, width, entry.player.color, font);
     }
   });
-
-  const fenceY = trackBottom;
-  context.strokeStyle = "#526e75";
-  context.lineWidth = Math.max(5, height * 0.008);
-  context.lineCap = "round";
-  context.beginPath();
-  context.moveTo(0, fenceY);
-  context.lineTo(width, fenceY - 4);
-  context.moveTo(0, fenceY + height * 0.055);
-  context.lineTo(width, fenceY + height * 0.047);
-  context.stroke();
-  const postSpacing = Math.max(54, width / 16);
-  for (let x = 12; x < width; x += postSpacing) {
-    context.fillStyle = "#3e5a62";
-    context.fillRect(x, fenceY - 7, Math.max(7, width * 0.008), height * 0.09);
-    context.fillStyle = "rgba(255,255,255,0.8)";
-    context.fillRect(x - 2, fenceY - 10, Math.max(11, width * 0.012), 5);
+  // Nearest paper strip moves slowest; its high edge stays below the last skier.
+  context.save();
+  context.transform(1, grade, 0, 1, 0, 0);
+  const near = sceneTravel * 0.26;
+  drawHill(context, width, foot + height * 0.025, height * 0.012, "#accbd5", near, height);
+  const interval = Math.max(100 * artScale, width * 0.23);
+  for (let i = Math.floor(near / interval) - 1; i < (near + width) / interval + 1; i++) {
+    const x = i * interval - near + 0.13 * interval;
+    drawPine(context, x, foot + height * 0.15, height * (0.105 + 0.018 * Math.sin(i * 1.83)), "#527985");
   }
+  context.restore();
 }
 
 function drawHill(
@@ -555,7 +573,7 @@ export function drawLobbyScene(
   drawSnow(context, width, height, timeMs, width < 600 ? 22 : 52);
 }
 
-export function drawPodiumCar(
+export function drawPodiumSkier(
   context: CanvasRenderingContext2D,
   width: number,
   height: number,
@@ -563,8 +581,8 @@ export function drawPodiumCar(
   bib: number,
 ): void {
   context.clearRect(0, 0, width, height);
-  const carWidth = Math.min(width * 0.93, height * 1.26);
-  drawCar(context, width / 2, height - carWidth * 0.25 - 2, carWidth, color, bib);
+  const size = Math.min(width * 0.92, height);
+  drawSkier(context, width / 2, height - size * 0.07 - 1, size, color, bib);
 }
 
 export function drawVideoEndCard(

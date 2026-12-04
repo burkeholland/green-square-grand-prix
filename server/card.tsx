@@ -8,21 +8,16 @@ import {
   RaceApiError,
 } from "./contributions.ts";
 import { frauncesFontData } from "./fonts/fraunces.ts";
-import { racerBody, wheelCenters } from "../src/lib/racerArt.ts";
+import { skiGear, skierTop } from "../src/lib/skierArt.ts";
 import { ridges } from "../src/lib/alpineArt.ts";
 
-function MiniCar({ player, bib }: { player: Player; bib: number }) {
+function MiniSkier({ player, bib }: { player: Player; bib: number }) {
   return (
     <div style={{ display: "flex", position: "relative", width: 144, height: 104 }}>
-      <svg width="144" height="104" viewBox="-60 -58 120 87">
-        {racerBody(bib).map(([fill, path]) => <path key={path} d={path} fill={fill === "paint" ? player.color : fill} />)}
-        {wheelCenters.map(x => <g key={x}>
-          <circle cx={x} cy="13" r="14" fill="#263c48" />
-          <circle cx={x} cy="13" r="8" fill="#ece3cf" />
-          <circle cx={x} cy="13" r="3" fill="#69747a" />
-        </g>)}
+      <svg width="144" height="104" viewBox="-81 -110 162 117">
+        {[...skiGear, ...skierTop(bib)].map(([fill, path]) => <path key={path} d={path} fill={fill === "paint" ? player.color : fill} />)}
       </svg>
-      <span style={{ position: "absolute", top: 60, left: 71, width: 24, textAlign: "center", fontSize: 16, color: "#263e46" }}>{bib}</span>
+      <span style={{ position: "absolute", top: 55, left: 58, width: 19, textAlign: "center", fontSize: 9, color: "#263e46" }}>{bib}</span>
     </div>
   );
 }
@@ -57,7 +52,7 @@ function PodiumPlayer({
       }}
     >
       <div style={{ display: "flex", transform: "scale(1.23)" }}>
-        <MiniCar player={player} bib={bib} />
+        <MiniSkier player={player} bib={bib} />
       </div>
       <div
         style={{

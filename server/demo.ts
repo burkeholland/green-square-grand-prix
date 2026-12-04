@@ -1,6 +1,6 @@
 import type { ContributionDay, Player, RaceData, World } from "../src/types";
 import {
-  CAR_COLORS,
+  BIB_COLORS,
   enumerateDates,
   reachedTotalDate,
 } from "../src/lib/raceMath.ts";
@@ -46,7 +46,7 @@ export function createDemoRace(
       days,
       total,
       reachedTotalAt: reachedTotalDate(days, total, from),
-      color: CAR_COLORS[playerIndex % CAR_COLORS.length],
+      color: BIB_COLORS[playerIndex % BIB_COLORS.length],
     };
   });
 

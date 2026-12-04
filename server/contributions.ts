@@ -1,6 +1,6 @@
 import type { Player, RaceData, RaceQuery, World } from "../src/types";
 import {
-  CAR_COLORS,
+  BIB_COLORS,
   enumerateDates,
   parseIsoDate,
   reachedTotalDate,
@@ -478,7 +478,7 @@ export async function loadRaceData(
       days,
       total,
       reachedTotalAt: reachedTotalDate(days, total, query.from),
-      color: CAR_COLORS[index],
+      color: BIB_COLORS[index],
     };
   });
 

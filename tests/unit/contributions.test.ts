@@ -24,7 +24,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("race query validation", () => {
   it("accepts 10 unique users and preserves order", () => {
-    const users = Array.from({ length: 10 }, (_, index) => `driver-${index}`);
+    const users = Array.from({ length: 10 }, (_, index) => `skier-${index}`);
     const query = parseRaceQuery(
       `https://example.test/api/contributions?u=${users.join(",")}&from=2026-01-01&to=2026-01-02`,
     );
@@ -258,11 +258,11 @@ describe("GitHub contribution loading", () => {
 });
 
 describe("demo data", () => {
-  it("is deterministic and always supports the full ten-car grid", () => {
+  it("is deterministic and always supports the full ten-skier lineup", () => {
     const users = Array.from({ length: 10 }, (_, index) => `demo-${index}`);
     const first = createDemoRace(users, "2026-01-01", "2026-01-04");
     const second = createDemoRace(users, "2026-01-01", "2026-01-04");
-    expect(first).toMatchObject(second);
+    expect(first.players).toEqual(second.players);
     expect(first.players).toHaveLength(10);
     expect(first.players.every((entry) => entry.days.length === 4)).toBe(true);
     expect(new Set(first.players.map((entry) => entry.color)).size).toBe(10);

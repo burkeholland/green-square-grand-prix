@@ -101,8 +101,8 @@ export function RacePage() {
       if (nextProgress >= 1) {
         if (!flagged && soundOnRef.current) playRaceTone("finish");
         flagged = true;
-        setRunout(Math.min(1, (elapsed - RACE_DURATION_MS) / 800));
-        if (elapsed >= RACE_DURATION_MS + 1_300) {
+        setRunout(Math.min(1, (elapsed - RACE_DURATION_MS) / 3_000));
+        if (elapsed >= RACE_DURATION_MS + 3_200) {
           setPhase("finish");
           return;
         }
@@ -136,8 +136,8 @@ export function RacePage() {
     return (
       <main className="race-loading">
         <Logo />
-        <div className="loading-car" aria-hidden="true">🏁</div>
-        <h1>Setting the grid</h1>
+        <div className="loading-flag" aria-hidden="true">🏁</div>
+        <h1>Opening the start gate</h1>
         <p>Collecting every green square…</p>
         <LoaderCircle className="spin" size={24} aria-label="Loading race" />
       </main>
@@ -154,7 +154,7 @@ export function RacePage() {
           <p>{error ?? "Check the replay link and try again."}</p>
           <div className="button-row">
             <button className="primary-button" onClick={() => navigate("/")}>
-              Edit the grid
+              Edit the lineup
             </button>
             {query && (
               <button
@@ -183,8 +183,8 @@ export function RacePage() {
         <section className="race-error-card">
           <Flag aria-hidden="true" />
           <h1>No contributions in this window.</h1>
-          <p>Try a longer date range to get the cars moving.</p>
-          <button className="primary-button" onClick={() => navigate("/", { state: { raceSetup: query } })}>Edit the grid</button>
+          <p>Try a date range when at least one skier contributed.</p>
+          <button className="primary-button" onClick={() => navigate("/", { state: { raceSetup: query } })}>Edit the lineup</button>
         </section>
       </main>
     );
@@ -208,7 +208,7 @@ export function RacePage() {
       <header className="race-header">
         <Logo compact />
         <div className="race-context">
-          <span>Alpine Winter</span>
+          <span>Alpine Downhill</span>
           <span aria-hidden="true">·</span>
           <strong>{data.source === "demo" ? "Demo race" : "Live contributions"}</strong>
         </div>
@@ -235,14 +235,14 @@ export function RacePage() {
         </button>
       </header>
 
-      <section className="race-stage" aria-label="Race track">
+      <section className="race-stage" aria-label="Downhill ski course">
         <div className="race-month">
-          <span>{flag ? "Checkered flag" : progress >= 0.80 ? "Final straight" : "Race day"}</span>
+          <span>{flag ? "Checkered flag" : progress >= 0.80 ? "Final descent" : "Race day"}</span>
           <strong>{flag ? `${frame.leaderLogin} wins.` : raceDate.format(currentDate)}</strong>
         </div>
         <RaceCanvas frame={frame} runout={runout} onLeaderChange={showLeadChange} />
         <div className="race-stage-actions">
-          <span>{data.players.length} {data.players.length === 1 ? "driver" : "drivers"} · Day {frame.dayIndex + 1}</span>
+          <span>{data.players.length} {data.players.length === 1 ? "skier" : "skiers"} · Day {frame.dayIndex + 1}</span>
           <button
             type="button"
             onClick={() => {
@@ -256,7 +256,7 @@ export function RacePage() {
 
         {phase === "countdown" && (
           <div className="countdown" aria-live="assertive">
-            <span>Ready your engines</span>
+            <span>At the start gate</span>
             <strong key={countdown}>{countdown}</strong>
           </div>
         )}

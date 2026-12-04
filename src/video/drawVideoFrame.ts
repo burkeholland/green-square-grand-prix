@@ -1,4 +1,4 @@
-import { drawCar, drawLobbyScene, drawRaceScene, drawVideoEndCard, roundedRect } from "../canvas/alpine";
+import { drawSkier, drawLobbyScene, drawRaceScene, drawVideoEndCard, roundedRect } from "../canvas/alpine";
 import { createRaceFrame, formatCompactRange, formatNumber, stableRankPlayers } from "../lib/raceMath";
 import type { RaceData } from "../types";
 
@@ -69,13 +69,20 @@ function drawIntro(
   context.fillStyle = "#6f7f6f";
   context.font = `650 ${Math.round(width * 0.031)}px ui-sans-serif, system-ui, sans-serif`;
   context.fillText(
-    `${data.players.length} drivers · ${formatCompactRange(data.from, data.to)}`,
+    `${data.players.length} ${data.players.length === 1 ? "skier" : "skiers"} · ${formatCompactRange(data.from, data.to)}`,
     width / 2,
     cardY + cardHeight * 0.7,
   );
   const first = data.players[0];
-  drawCar(context, width * 0.52, height * 0.73, width * 0.36, first.color, 1);
-  if (data.players[1]) drawCar(context, width * 0.23, height * 0.82, width * 0.25, data.players[1].color, 2);
+  context.fillStyle = "#e7f2f4";
+  context.beginPath();
+  context.moveTo(0, height * 0.74);
+  context.bezierCurveTo(width * 0.35, height * 0.75, width * 0.69, height * 0.90, width, height * 0.94);
+  context.lineTo(width, height);
+  context.lineTo(0, height);
+  context.fill();
+  drawSkier(context, width * 0.62, height * 0.89, width * 0.34, first.color, 1, 0.18);
+  if (data.players[1]) drawSkier(context, width * 0.25, height * 0.81, width * 0.23, data.players[1].color, 2, 0.18);
 }
 
 function drawRace(
@@ -84,17 +91,15 @@ function drawRace(
   height: number,
   data: RaceData,
   raceTime: number,
-  timeMs: number,
 ): void {
-  const racingTime = RACE_END - INTRO_END - 0.65;
+  const racingTime = RACE_END - INTRO_END - 1.15;
   const progress = Math.min(1, raceTime / racingTime);
   const frame = createRaceFrame(data, progress);
   drawRaceScene(context, {
     width,
     height,
     frame,
-    runout: Math.min(1, Math.max(0, (raceTime - racingTime) / 0.4)),
-    timeMs,
+    runout: Math.min(1, Math.max(0, (raceTime - racingTime) / 1.05)),
     showLabels: true,
     artScale: 3,
   });
@@ -138,7 +143,7 @@ function drawPodium(
   const winner = stableRankPlayers(data.players);
   const podium = [winner[1], winner[0], winner[2]].filter(Boolean);
   const baseY = height * 0.83;
-  const carWidth = Math.min(width * 0.29, 310);
+  const skierWidth = Math.min(width * 0.29, 310);
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillStyle = "#fffaf0";
@@ -152,19 +157,19 @@ function drawPodium(
     const column = width * (index + 0.58) / (podium.length + 0.16);
     const blockHeight = place === 1 ? height * 0.25 : place === 2 ? height * 0.18 : height * 0.145;
     const blockY = baseY - blockHeight;
-    const plateHeight = Math.max(66, carWidth * 0.27);
+    const plateHeight = Math.max(66, skierWidth * 0.27);
     const plateTop = blockY - plateHeight;
-    const carY = plateTop - carWidth * 0.78 * 0.23;
+    const bootY = plateTop - skierWidth * 0.78 * 0.06;
     context.fillStyle = place === 1 ? "#335c68" : "#597b89";
-    roundedRect(context, column - carWidth * 0.47, blockY, carWidth * 0.94, blockHeight, 14);
+    roundedRect(context, column - skierWidth * 0.47, blockY, skierWidth * 0.94, blockHeight, 14);
     context.fill();
-    drawCar(context, column, carY, carWidth * 0.78, player.color, data.players.indexOf(player) + 1, timeMs);
+    drawSkier(context, column, bootY, skierWidth * 0.78, player.color, data.players.indexOf(player) + 1);
     context.fillStyle = "#f2f8f9";
     roundedRect(
       context,
-      column - carWidth * 0.43,
+      column - skierWidth * 0.43,
       plateTop,
-      carWidth * 0.86,
+      skierWidth * 0.86,
       plateHeight,
       10,
     );
@@ -173,12 +178,12 @@ function drawPodium(
     const loginSize = fitText(
       context,
       `@${player.login}`,
-      carWidth * 0.76,
+      skierWidth * 0.76,
       Math.round(width * 0.034),
       "ui-sans-serif, system-ui, sans-serif",
     );
     context.font = `800 ${loginSize}px ui-sans-serif, system-ui, sans-serif`;
-    context.fillText(`@${player.login}`, column, plateTop + plateHeight * 0.32, carWidth * 0.78);
+    context.fillText(`@${player.login}`, column, plateTop + plateHeight * 0.32, skierWidth * 0.78);
     context.fillStyle = "#315b6a";
     context.font = `800 ${Math.round(width * 0.022)}px ui-sans-serif, system-ui, sans-serif`;
     context.fillText(formatNumber(player.total), column, plateTop + plateHeight * 0.73);
@@ -199,7 +204,7 @@ export function drawVideoFrame(
   if (elapsed < INTRO_END) {
     drawIntro(context, width, height, data, elapsed * 1000);
   } else if (elapsed < RACE_END) {
-    drawRace(context, width, height, data, elapsed - INTRO_END, elapsed * 1000);
+    drawRace(context, width, height, data, elapsed - INTRO_END);
   } else if (elapsed < PODIUM_END) {
     drawPodium(context, width, height, data, elapsed * 1000);
   } else {

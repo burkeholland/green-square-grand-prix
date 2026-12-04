@@ -1,6 +1,6 @@
 import type { ContributionDay, Player, RaceData, RaceFrame } from "../types";
 
-export const CAR_COLORS = [
+export const BIB_COLORS = [
   "#e6534f",
   "#e9a23b",
   "#4c9b6f",
@@ -179,11 +179,12 @@ export function createRaceFrame(data: RaceData, raceProgress: number): RaceFrame
     const previous = totals[Math.min(dayIndex - 1, totals.length - 1)] ?? 0;
     const dayCount = player.days[dayIndex]?.count ?? 0;
     const earned = previous + dayCount * dayFraction;
-    // Bank a little forward momentum: even an opening-day sweep takes the flag at the bell.
-    const momentum = 0.65 + 0.35 * clampedProgress;
-    const progress = winningScore ? (earned / winningScore) * momentum : 0;
+    // Gravity carries the whole field. Only actual contributions open a gap;
+    // no live leader normalization, so a pass never pushes anyone backward.
+    const glide = 0.68;
+    const progress = winningScore ? glide * clampedProgress + (1 - glide) * earned / winningScore : 0;
     const earnedRate = split ? dayCount * distance / split : 0;
-    const speed = winningScore ? (earnedRate * momentum + earned * 0.35) / winningScore : 0;
+    const speed = winningScore ? glide + (1 - glide) * earnedRate / winningScore : 0;
     return { player, total: Math.floor(earned), progress, speed, rank: 0, lane };
   });
 

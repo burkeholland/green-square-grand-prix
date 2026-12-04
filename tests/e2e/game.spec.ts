@@ -17,7 +17,7 @@ test("lobby validates live setup and runs an explicit demo", async ({ page }) =>
       name: "Race your green squares.",
     }),
   ).toBeVisible();
-  await expect(page.getByLabel(/Driver \d GitHub username/)).toHaveCount(4);
+  await expect(page.getByLabel(/Skier \d GitHub username/)).toHaveCount(4);
   await page.getByRole("button", { name: "Start the race" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "Live GitHub data is not configured" }),
@@ -31,7 +31,7 @@ test("a real-time race lasts 30 seconds and keeps the canvas on screen", async (
   const start = Date.now();
   await page.goto(demoUrl);
   await expect(page.getByTestId("race-canvas")).toBeVisible();
-  await expect(page.getByText("Ready your engines")).toBeVisible();
+  await expect(page.getByText("At the start gate")).toBeVisible();
   await expect(page.getByLabel("Mute race sounds")).toBeVisible();
   await page.waitForTimeout(4_000);
   const beforeMute = Number.parseInt(
@@ -52,7 +52,7 @@ test("a real-time race lasts 30 seconds and keeps the canvas on screen", async (
   expect(Date.now() - start).toBeLessThan(38_000);
 });
 
-test("the painted cars leave the grid, pass without reversing, and reach a fixed stripe", async ({ page }) => {
+test("both skiers descend from the gate, pass without reversing, and ski through the finish", async ({ page }) => {
   const players = [["sprinter", "#e6534f", 8, 0], ["closer", "#347fb7", 0, 12]] as const;
   await page.route("**/api/contributions?**", route => route.fulfill({ json: {
     from: "2026-01-01", to: "2026-01-02", world: "alpine", source: "demo",
@@ -65,57 +65,103 @@ test("the painted cars leave the grid, pass without reversing, and reach a fixed
   await page.goto("/race?u=sprinter,closer&from=2026-01-01&to=2026-01-02&demo=1");
   const canvas = page.getByTestId("race-canvas");
   await expect(canvas).toBeVisible();
-  const noses = () => canvas.evaluate((el: HTMLCanvasElement) => {
+  const tips = () => canvas.evaluate((el: HTMLCanvasElement) => {
     const { width, height } = el;
     const ctx = el.getContext("2d")!;
-    // Measure the paint itself, below each nameplate (not the model or the progress bar).
-    return [[230, 83, 79], [52, 127, 183]].map(([r, g, b], lane) => {
-      const top = Math.floor(height * (0.25 + 0.335 * (lane + 0.44)));
-      const pixels = ctx.getImageData(0, top, width, Math.ceil(height * 0.12)).data;
-      let nose = -1;
+    const pixels = ctx.getImageData(0, 0, width, height).data;
+    // The furthest downhill painted part of each silhouette is its curved ski tip.
+    return [[230, 83, 79], [52, 127, 183]].map(([r, g, b]) => {
+      let x = -1, y = 0;
       for (let i = 0; i < pixels.length; i += 4) {
-        if (pixels[i] === r && pixels[i + 1] === g && pixels[i + 2] === b) nose = Math.max(nose, (i / 4) % width);
+        const col = (i / 4) % width;
+        if (col >= x && pixels[i] === r && pixels[i + 1] === g && pixels[i + 2] === b) {
+          x = col; y = Math.floor(i / 4 / width);
+        }
       }
-      if (nose < 0) throw new Error(`Car ${lane + 1} missing from its lane`);
-      return nose / width;
+      if (x < 0) throw new Error("Missing skier");
+      return { x: x / width, y: y / height };
     });
   });
-  const grid = await noses();
-  expect(grid[0]).toBeCloseTo(grid[1], 2);
-  expect(grid[0]).toBeLessThan(0.16);
+  const start = await tips();
+  expect(start[0].x).toBeCloseTo(start[1].x, 2);
+  expect(start[0].x).toBeLessThan(0.18);
   await page.clock.runFor(3_100);
-  const samples = [grid];
+  const samples = [start];
   for (const ms of [6_000, 10_000, 12_000, 2_000]) {
     await page.clock.fastForward(ms);
     await page.clock.runFor(60);
-    samples.push(await noses());
+    samples.push(await tips());
   }
   const [, launch, middle, pass, flag] = samples;
-  expect(launch[0]).toBeGreaterThan(grid[0] + 0.10);
-  expect(launch[0]).toBeLessThan(0.5);
-  expect(launch[1]).toBeCloseTo(grid[1], 2);
-  expect(middle[0]).toBeGreaterThan(middle[1]);
-  expect(pass[1]).toBeGreaterThan(pass[0]);
+  expect(launch[0].x).toBeGreaterThan(start[0].x + 0.10);
+  expect(launch[1].x).toBeGreaterThan(start[1].x + 0.06);
+  expect(middle[0].x).toBeGreaterThan(middle[1].x);
+  expect(pass[1].x).toBeGreaterThan(pass[0].x);
   for (let i = 1; i < samples.length; i++) {
-    for (const lane of [0, 1]) expect(samples[i][lane]).toBeGreaterThanOrEqual(samples[i - 1][lane] - 0.002);
+    for (const lane of [0, 1]) expect(samples[i][lane].x).toBeGreaterThanOrEqual(samples[i - 1][lane].x - 0.002);
   }
-  expect(pass[1]).toBeLessThan(0.94);
-  expect(flag[1]).toBeGreaterThanOrEqual(0.957);
-  expect(flag[1]).toBeLessThan(1);
+  expect(pass[1].x).toBeLessThan(0.94);
+  expect(flag[1].x).toBeGreaterThan(0.93);
+  expect(flag[1].x).toBeLessThan(0.97);
+  for (const lane of [0, 1]) expect(flag[lane].y).toBeGreaterThan(start[lane].y + 0.12);
   await expect(page.getByText("Checkered flag", { exact: true })).toBeVisible();
-  await page.clock.fastForward(1_500);
+  await page.clock.fastForward(3_300);
   await expect(page.getByRole("heading", { name: "closer wins." })).toBeVisible();
 });
 
-test("an empty race offers a new window instead of crowning a stationary car", async ({ page }) => {
+test("the paper peaks slide faster than the near pines and both stop for reduced motion", async ({ page }) => {
+  await page.clock.install();
+  await page.goto(demoUrl);
+  const canvas = page.getByTestId("race-canvas");
+  await expect(canvas).toBeVisible();
+  await page.clock.runFor(3_200);
+  const readStrips = () => canvas.evaluate((el: HTMLCanvasElement) => {
+    const { width, height } = el;
+    const pixels = el.getContext("2d")!.getImageData(0, 0, width, height).data;
+    // Measure silhouettes in the painted image, not renderer offsets.
+    const peaks = Array<number>(width).fill(0), pines = Array<number>(width).fill(0);
+    for (let i = 0; i < pixels.length; i += 4) {
+      const x = (i / 4) % width;
+      if (pixels[i] === 174 && pixels[i + 1] === 203 && pixels[i + 2] === 215) peaks[x]++;
+      if (pixels[i] === 82 && pixels[i + 1] === 121 && pixels[i + 2] === 133) pines[x]++;
+    }
+    return [peaks, pines];
+  });
+  const before = await readStrips();
+  await page.clock.runFor(192);
+  const after = await readStrips();
+  const shifts = before.map((strip, layer) => {
+    const width = strip.length;
+    let best = -1, shift = 0;
+    for (let dx = 0; dx < width * 0.13; dx++) {
+      let dot = 0, aa = 0, bb = 0;
+      for (let x = 2; x < width * 0.86; x++) {
+        const a = strip[x + dx], b = after[layer][x];
+        dot += a * b; aa += a * a; bb += b * b;
+      }
+      const score = dot / Math.sqrt(aa * bb);
+      if (score > best) { best = score; shift = dx; }
+    }
+    return shift / width;
+  });
+  expect(shifts[1]).toBeGreaterThan(0.002);
+  expect(shifts[0]).toBeGreaterThan(shifts[1] * 2);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.runFor(64);
+  const still = await readStrips();
+  await page.clock.runFor(192);
+  expect(await readStrips()).toEqual(still);
+});
+
+test("an empty race offers a new window instead of crowning a winner", async ({ page }) => {
   await page.route("**/api/contributions?**", route => route.fulfill({ json: {
     from: "2026-01-01", to: "2026-01-01", world: "alpine", source: "github",
     players: [{ login: "solo", total: 0, days: [{ date: "2026-01-01", count: 0 }] }],
   } }));
   await page.goto("/race?u=solo&from=2026-01-01&to=2026-01-01");
   await expect(page.getByRole("heading", { name: "No contributions in this window." })).toBeVisible();
-  await page.getByRole("button", { name: "Edit the grid" }).click();
-  await expect(page.getByLabel("Driver 1 GitHub username")).toHaveValue("solo");
+  await page.getByRole("button", { name: "Edit the lineup" }).click();
+  await expect(page.getByLabel("Skier 1 GitHub username")).toHaveValue("solo");
 });
 
 test("finish exposes standings, replay links, and the 1200x630 card", async ({
@@ -191,16 +237,33 @@ test("video studio falls back to WebM without WebCodecs", async ({ page }) => {
   await expect(dialog.getByRole("button", { name: "Download .webm" })).toBeVisible();
 });
 
-test("the full ten-driver grid reaches the podium", async ({ page }) => {
+test("the full ten-skier field stays on screen on mobile and reaches the podium", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   for (let index = 5; index <= 10; index += 1) {
-    await page.getByRole("button", { name: /Add another driver/ }).click();
-    await page.getByLabel(`Driver ${index} GitHub username`).fill(`demo-driver-${index}`);
+    await page.getByRole("button", { name: /Add another skier/ }).click();
+    await page.getByLabel(`Skier ${index} GitHub username`).fill(`demo-skier-${index}`);
   }
-  await expect(page.getByLabel(/Driver \d+ GitHub username/)).toHaveCount(10);
-  await expect(page.getByRole("button", { name: /Add another driver/ })).toHaveCount(0);
+  await expect(page.getByLabel(/Skier \d+ GitHub username/)).toHaveCount(10);
+  await expect(page.getByRole("button", { name: /Add another skier/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Try a demo race" }).click();
-  await expect(page.getByTestId("race-canvas")).toBeVisible();
+  const canvas = page.getByTestId("race-canvas");
+  await expect(canvas).toBeVisible();
+  await expect(canvas).toHaveAttribute("aria-label", /demo-skier-10, place \d+, \d+ contributions/);
+  expect(await canvas.evaluate((el: HTMLCanvasElement) => {
+    const pixels = el.getContext("2d")!.getImageData(0, 0, el.width, el.height).data;
+    // Count distinct rows occupied by the skiers' navy trousers (not their badges).
+    let runs = 0, prior = false;
+    for (let y = 0; y < el.height; y++) {
+      let occupied = false;
+      for (let i = y * el.width * 4; i < (y + 1) * el.width * 4; i += 4) {
+        if (pixels[i] === 36 && pixels[i + 1] === 59 && pixels[i + 2] === 76) { occupied = true; break; }
+      }
+      if (occupied && !prior) runs++;
+      prior = occupied;
+    }
+    return runs;
+  })).toBeGreaterThanOrEqual(10);
   await page.getByRole("button", { name: "Skip to finish" }).click({ timeout: 10_000 });
   await expect(page.getByLabel("Remaining finishers").locator("li")).toHaveCount(7);
 });
@@ -226,5 +289,5 @@ test("mobile lobby and finish avoid horizontal overflow", async ({ page }) => {
 test("invalid replay links expose a recoverable error", async ({ page }) => {
   await page.goto("/race?u=octocat&world=alpine");
   await expect(page.getByRole("heading", { name: "We couldn’t start this race." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Edit the grid" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit the lineup" })).toBeVisible();
 });

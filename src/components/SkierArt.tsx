@@ -1,13 +1,13 @@
 import { useEffect, useRef } from "react";
-import { drawPodiumCar } from "../canvas/alpine";
+import { drawPodiumSkier } from "../canvas/alpine";
 
-interface CarArtProps {
+interface SkierArtProps {
   color: string;
   bib: number;
   className?: string;
 }
 
-export function CarArt({ color, bib, className }: CarArtProps) {
+export function SkierArt({ color, bib, className }: SkierArtProps) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -22,7 +22,7 @@ export function CarArt({ color, bib, className }: CarArtProps) {
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      drawPodiumCar(context, width, height, color, bib);
+      drawPodiumSkier(context, width, height, color, bib);
     };
     const observer = new ResizeObserver(render);
     observer.observe(canvas);

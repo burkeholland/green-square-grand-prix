@@ -1,13 +1,14 @@
 # Green Square Grand Prix
 
 A browser-first social race for GitHub contributions. Add 1–10 public profiles,
-pick any date range, and watch every green square move a toy car through an
-Alpine circuit. The finish can be replayed or exported as a social card and a
+pick any date range, and watch a pack of woodland skiers race down a mountain.
+The finish can be replayed or exported as a social card and a
 vertical or square video.
 
-The grid, course, and podium share one Alpine Winter setting. The replay skips
-empty days and gives busy days more time. Contributions power each car along a
-fixed course; a rival scoring can pass you, but can never push you backward.
+From the start gate to the podium, the Alps are drawn in layers like cut paper:
+the peaks sweep past faster than the near snowbanks. Every skier glides, even on
+quiet days. Contributions decide who pulls ahead; a pass never sends a skier
+backward. Empty dates are skipped and busy days get more time on screen.
 
 ## Run locally
 

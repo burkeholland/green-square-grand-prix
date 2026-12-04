@@ -88,7 +88,8 @@ describe("race math", () => {
         expect(p.progress - previous.players[i].progress).toBeLessThan(0.01);
         if (tick < 300) expect(p.progress).toBeLessThan(1);
       });
-      expect(next.players[2].progress).toBe(0);
+      expect(next.players[2].progress).toBeGreaterThan(previous.players[2].progress);
+      expect(next.players[2].total).toBe(0);
       previous = next;
     }
     expect(createRaceFrame(data, 0.4).leaderLogin).toBe("sprinter");
@@ -142,7 +143,9 @@ describe("race math", () => {
     const finish = createRaceFrame(data, 1);
     expect(beforeFinish.leaderLogin).toBe("late-leader");
     expect(finish.players.map((entry) => entry.total)).toEqual([12, 6]);
-    expect(finish.players.map((entry) => entry.progress)).toEqual([1, 0.5]);
+    expect(finish.players[0].progress).toBe(1);
+    expect(finish.players[1].progress).toBeLessThan(1);
+    expect(finish.players[1].progress).toBeGreaterThan(0.5);
     expect(finish.players.find((entry) => entry.player.login === "late-leader")?.rank).toBe(1);
   });
 });

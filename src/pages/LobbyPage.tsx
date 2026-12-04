@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Logo } from "../components/Logo";
-import { CarArt } from "../components/CarArt";
+import { SkierArt } from "../components/SkierArt";
 import { SceneryCanvas } from "../components/SceneryCanvas";
 import {
   fetchRaceData,
@@ -21,10 +21,10 @@ import {
   raceQueryString,
 } from "../lib/apiClient";
 import { primeRaceAudio } from "../lib/raceAudio";
-import { addDays, CAR_COLORS, parseIsoDate, todayIso } from "../lib/raceMath";
+import { addDays, BIB_COLORS, parseIsoDate, todayIso } from "../lib/raceMath";
 import type { RaceQuery } from "../types";
 
-const suggestedDrivers = ["burkeholland", "octocat", "sindresorhus", "torvalds"];
+const suggestedSkiers = ["burkeholland", "octocat", "sindresorhus", "torvalds"];
 
 export function LobbyPage() {
   const navigate = useNavigate();
@@ -34,8 +34,8 @@ export function LobbyPage() {
   )?.raceSetup;
   const abortRef = useRef<AbortController | null>(null);
   const today = todayIso();
-  const [drivers, setDrivers] = useState<string[]>(
-    raceSetup?.users ?? suggestedDrivers,
+  const [skiers, setSkiers] = useState<string[]>(
+    raceSetup?.users ?? suggestedSkiers,
   );
   const [from, setFrom] = useState(
     raceSetup?.from ?? addDays(today, -29),
@@ -61,16 +61,16 @@ export function LobbyPage() {
     return () => document.removeEventListener("keydown", closeFaq);
   }, [showFaq]);
 
-  const updateDriver = (index: number, value: string) => {
-    setDrivers((current) =>
-      current.map((driver, driverIndex) => (driverIndex === index ? value : driver)),
+  const updateSkier = (index: number, value: string) => {
+    setSkiers((current) =>
+      current.map((skier, skierIndex) => (skierIndex === index ? value : skier)),
     );
     setFieldErrors((current) => ({ ...current, [index]: "" }));
     setFormError(null);
   };
 
-  const removeDriver = (index: number) => {
-    setDrivers((current) => current.filter((_, driverIndex) => driverIndex !== index));
+  const removeSkier = (index: number) => {
+    setSkiers((current) => current.filter((_, skierIndex) => skierIndex !== index));
     setFieldErrors({});
     setFormError(null);
   };
@@ -88,20 +88,20 @@ export function LobbyPage() {
   };
 
   const startRace = async (demo: boolean) => {
-    const cleanDrivers = drivers.map((driver) => driver.trim()).filter(Boolean);
+    const cleanSkiers = skiers.map((skier) => skier.trim()).filter(Boolean);
     const errors: Record<number, string> = {};
-    drivers.forEach((driver, index) => {
-      if (!driver.trim()) errors[index] = "Enter a GitHub username.";
+    skiers.forEach((skier, index) => {
+      if (!skier.trim()) errors[index] = "Enter a GitHub username.";
     });
-    const normalized = cleanDrivers.map((driver) => driver.toLowerCase());
-    const duplicate = normalized.find((driver, index) => normalized.indexOf(driver) !== index);
+    const normalized = cleanSkiers.map((skier) => skier.toLowerCase());
+    const duplicate = normalized.find((skier, index) => normalized.indexOf(skier) !== index);
     if (duplicate) {
-      drivers.forEach((driver, index) => {
-        if (driver.trim().toLowerCase() === duplicate) errors[index] = "Each driver must be unique.";
+      skiers.forEach((skier, index) => {
+        if (skier.trim().toLowerCase() === duplicate) errors[index] = "Each skier must be unique.";
       });
     }
-    if (cleanDrivers.length < 1 || cleanDrivers.length > 10) {
-      setFormError("Add between 1 and 10 GitHub drivers.");
+    if (cleanSkiers.length < 1 || cleanSkiers.length > 10) {
+      setFormError("Add between 1 and 10 GitHub skiers.");
     }
     let dateError: string | null = null;
     try {
@@ -114,8 +114,8 @@ export function LobbyPage() {
     if (
       Object.keys(errors).length > 0 ||
       dateError ||
-      cleanDrivers.length < 1 ||
-      cleanDrivers.length > 10
+      cleanSkiers.length < 1 ||
+      cleanSkiers.length > 10
     ) {
       setFieldErrors(errors);
       if (dateError) setFormError(dateError);
@@ -123,7 +123,7 @@ export function LobbyPage() {
     }
 
     const query: RaceQuery = {
-      users: cleanDrivers,
+      users: cleanSkiers,
       from,
       to,
       world: "alpine",
@@ -148,10 +148,10 @@ export function LobbyPage() {
         setInvalidLogins(invalid);
         setFieldErrors(
           Object.fromEntries(
-            drivers
-              .map((driver, index) => [
+            skiers
+              .map((skier, index) => [
                 index,
-                invalid.includes(driver.trim().toLowerCase())
+                invalid.includes(skier.trim().toLowerCase())
                   ? "GitHub did not find this user."
                   : "",
               ])
@@ -191,16 +191,16 @@ export function LobbyPage() {
         <div className="lobby-intro">
           <div className="eyebrow">
             <Flag size={14} fill="currentColor" />
-            Alpine Winter · Circuit 01
+            Alpine Downhill · Run 01
           </div>
           <h1 id="lobby-title">
             Race your
             <span>green squares.</span>
           </h1>
           <p>
-            Pick your drivers. Watch their GitHub contributions power a 30-second race through the Alps.
+            Pick your skiers. Their GitHub contributions decide who pulls ahead on a 30-second downhill run.
           </p>
-          <CarArt className="lobby-racer" color="#e6534f" bib={1} />
+          <SkierArt className="lobby-racer" color="#e6534f" bib={1} />
         </div>
 
         <form
@@ -211,60 +211,60 @@ export function LobbyPage() {
           }}
           noValidate
         >
-          <h2>Who’s on the grid?</h2>
+          <h2>Who’s skiing?</h2>
           <p className="card-description">Add 1–10 GitHub usernames.</p>
 
-          <div className="driver-grid">
-            {drivers.map((driver, index) => {
-              const invalid = invalidLogins.includes(driver.toLowerCase());
+          <div className="skier-grid">
+            {skiers.map((skier, index) => {
+              const invalid = invalidLogins.includes(skier.toLowerCase());
               return (
-                <div className="driver-row-wrap" key={index}>
+                <div className="skier-row-wrap" key={index}>
                   <div
-                    className={`driver-row ${
-                      fieldErrors[index] || invalid ? "driver-row--error" : ""
+                    className={`skier-row ${
+                      fieldErrors[index] || invalid ? "skier-row--error" : ""
                     }`}
                   >
-                    <span className="driver-number" style={{ backgroundColor: CAR_COLORS[index] }}>{index + 1}</span>
-                    <span className="driver-portrait" aria-hidden="true">
-                      {(driver.trim()[0] ?? "·").toUpperCase()}
+                    <span className="skier-number" style={{ backgroundColor: BIB_COLORS[index] }}>{index + 1}</span>
+                    <span className="skier-portrait" aria-hidden="true">
+                      {(skier.trim()[0] ?? "·").toUpperCase()}
                       <img
-                        key={driver}
-                        className="driver-avatar"
-                        src={`https://github.com/${encodeURIComponent(driver || "octocat")}.png?size=96`}
+                        key={skier}
+                        className="skier-avatar"
+                        src={`https://github.com/${encodeURIComponent(skier || "octocat")}.png?size=96`}
                         alt=""
                         loading="lazy"
                         onError={(event) => { event.currentTarget.hidden = true; }}
                       />
                     </span>
-                    <label className="sr-only" htmlFor={`driver-${index}`}>
-                      Driver {index + 1} GitHub username
+                    <label className="sr-only" htmlFor={`skier-${index}`}>
+                      Skier {index + 1} GitHub username
                     </label>
                     <input
-                      id={`driver-${index}`}
-                      value={driver}
+                      id={`skier-${index}`}
+                      value={skier}
                       placeholder="github-username"
                       autoCapitalize="none"
                       autoCorrect="off"
                       spellCheck={false}
-                      onChange={(event) => updateDriver(index, event.target.value)}
+                      onChange={(event) => updateSkier(index, event.target.value)}
                       aria-invalid={Boolean(fieldErrors[index] || invalid)}
                       aria-describedby={
-                        fieldErrors[index] ? `driver-error-${index}` : undefined
+                        fieldErrors[index] ? `skier-error-${index}` : undefined
                       }
                     />
-                    {drivers.length > 1 && (
+                    {skiers.length > 1 && (
                       <button
                         type="button"
-                        className="remove-driver"
-                        onClick={() => removeDriver(index)}
-                        aria-label={`Remove driver ${index + 1}`}
+                        className="remove-skier"
+                        onClick={() => removeSkier(index)}
+                        aria-label={`Remove skier ${index + 1}`}
                       >
                         <Trash2 size={15} />
                       </button>
                     )}
                   </div>
                   {fieldErrors[index] && (
-                    <span className="field-error" id={`driver-error-${index}`}>
+                    <span className="field-error" id={`skier-error-${index}`}>
                       {fieldErrors[index]}
                     </span>
                   )}
@@ -272,15 +272,15 @@ export function LobbyPage() {
               );
             })}
           </div>
-          {drivers.length < 10 && (
+          {skiers.length < 10 && (
             <button
               type="button"
-              className="add-driver-button"
-              onClick={() => setDrivers((current) => [...current, ""])}
+              className="add-skier-button"
+              onClick={() => setSkiers((current) => [...current, ""])}
             >
               <Plus size={16} />
-              Add another driver
-              <span>{drivers.length}/10</span>
+              Add another skier
+              <span>{skiers.length}/10</span>
             </button>
           )}
 
@@ -402,8 +402,8 @@ export function LobbyPage() {
             <h2 id="faq-title">Every green square becomes a little boost.</h2>
             <div className="faq-list">
               <div><strong>01</strong><span>GitHub contributions are collected day by day.</span></div>
-              <div><strong>02</strong><span>Each contribution moves that player’s toy car.</span></div>
-              <div><strong>03</strong><span>Busy days get more track time. The highest total takes the flag.</span></div>
+              <div><strong>02</strong><span>Everyone glides. Each contribution gives that skier a push.</span></div>
+              <div><strong>03</strong><span>Busy days get more time on the slope. The highest total wins.</span></div>
               <div><strong>04</strong><span>Share the finish as a video, social card, or replay.</span></div>
             </div>
             <p className="faq-note">

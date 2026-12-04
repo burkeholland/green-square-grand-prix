@@ -10,7 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { CarArt } from "../components/CarArt";
+import { SkierArt } from "../components/SkierArt";
 import { Logo } from "../components/Logo";
 import { SceneryCanvas } from "../components/SceneryCanvas";
 import { ShareSheet } from "../components/ShareSheet";
@@ -111,10 +111,10 @@ export function FinishPage({ data, query, onRaceAgain }: FinishPageProps) {
                         <Medal size={24} />
                       </span>
                     )}
-                    <CarArt
+                    <SkierArt
                       color={player.color}
                       bib={data.players.indexOf(player) + 1}
-                      className="podium-car"
+                      className="podium-skier"
                     />
                     <div className="podium-nameplate">
                       <span>@{player.login}</span>

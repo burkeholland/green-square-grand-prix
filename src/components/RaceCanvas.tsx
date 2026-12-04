@@ -25,9 +25,9 @@ export function RaceCanvas({ frame, runout, onLeaderChange }: RaceCanvasProps) {
     const context = canvas.getContext("2d");
     if (!context) return;
 
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
     let animation = 0;
-    const tick = (time: number) => {
+    const tick = () => {
       const bounds = canvas.getBoundingClientRect();
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.floor(bounds.width));
@@ -49,7 +49,7 @@ export function RaceCanvas({ frame, runout, onLeaderChange }: RaceCanvasProps) {
         height,
         frame,
         runout: runoutRef.current,
-        timeMs: reducedMotion ? 0 : time,
+        reducedMotion: motionPreference.matches,
         compact: width < 620,
       });
       animation = requestAnimationFrame(tick);
@@ -63,7 +63,7 @@ export function RaceCanvas({ frame, runout, onLeaderChange }: RaceCanvasProps) {
       ref={canvasRef}
       className="race-canvas"
       role="img"
-      aria-label={`Alpine race standings: ${frame.players.map(({ player, total, rank }) => `${player.login}, place ${rank}, ${total} contributions`).join("; ")}`}
+      aria-label={`Downhill standings: ${frame.players.map(({ player, total, rank }) => `${player.login}, place ${rank}, ${total} contributions`).join("; ")}`}
       data-testid="race-canvas"
     />
   );
