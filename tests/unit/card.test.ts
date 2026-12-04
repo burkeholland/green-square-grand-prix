@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { readFile, readdir, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleCardRequest } from "../../server/card";
 
@@ -25,20 +25,8 @@ describe("production social card", () => {
     const output = join(process.cwd(), "node_modules", ".tmp", "vercel-card");
     await rm(output, { recursive: true, force: true });
     try {
-      const command =
-        process.platform === "win32"
-          ? process.env.ComSpec ?? "cmd.exe"
-          : "npx";
-      const args =
-        process.platform === "win32"
-          ? [
-              "/d",
-              "/s",
-              "/c",
-              "npx.cmd tsc -p tests/fixtures/tsconfig.vercel-card.json",
-            ]
-          : ["tsc", "-p", "tests/fixtures/tsconfig.vercel-card.json"];
-      execFileSync(command, args, { cwd: process.cwd(), stdio: "pipe" });
+      const tsc = join(dirname(require.resolve("typescript/package.json")), "bin", "tsc");
+      execFileSync(process.execPath, [tsc, "-p", "tests/fixtures/tsconfig.vercel-card.json"], { stdio: "pipe" });
       const files = await readdir(output, { recursive: true });
       const cardOutput = files.find((file) => file.endsWith(join("server", "card.js")));
       expect(cardOutput).toBeTruthy();
@@ -96,6 +84,8 @@ describe("production social card", () => {
     );
     expect(traced).toContain("api/card.js");
     expect(traced).toContain("server/card.js");
+    expect(traced).toContain("src/lib/racerArt.js");
+    expect(traced).toContain("src/lib/alpineArt.js");
     expect(traced).toContain("server/contributions.js");
     expect(traced).toContain("node_modules/@vercel/og/dist/index.edge.js");
     expect(traced).toContain("node_modules/@vercel/og/dist/resvg.wasm");

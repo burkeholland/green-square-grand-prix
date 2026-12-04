@@ -16,7 +16,7 @@ Up to 10 players enter GitHub usernames and pick any date range. Each player bec
 - There are 10 straight horizontal lanes, one car per lane, and the cars are large.
 - Each car has a label showing its rank, GitHub username and **live contribution total**.
 - **Speed feel:** Motion streaks, snow spraying from the tires and pine layers scrolling at different speeds (parallax).
-- **Everyone stays on screen:** The finish line is set by the leader's running total, not a fixed distance. A car's position is its total divided by the leader's total, multiplied by the track length. A car that is far behind stays visible near the start, and no car ever leaves the screen.
+- **Everyone stays on screen:** Cars leave the grid and travel toward a fixed checkered line. The winning **final** contribution total sets the course scale. Busy days receive more replay time; cars coast on earned momentum between boosts. No one reverses, and the winner reaches the stripe at the end.
 - The header shows a small title, the current month in large type and a thin progress bar.
 - A race lasts about 30 seconds, no matter how long the date range is.
 - There is no shared contribution graph. Each player's numbers stay with their own car.

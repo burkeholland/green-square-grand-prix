@@ -27,6 +27,7 @@ export interface RaceFramePlayer {
   player: Player;
   total: number;
   progress: number;
+  speed: number;
   rank: number;
   lane: number;
 }

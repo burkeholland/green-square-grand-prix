@@ -113,7 +113,7 @@ export function FinishPage({ data, query, onRaceAgain }: FinishPageProps) {
                     )}
                     <CarArt
                       color={player.color}
-                      place={place}
+                      bib={data.players.indexOf(player) + 1}
                       className="podium-car"
                     />
                     <div className="podium-nameplate">

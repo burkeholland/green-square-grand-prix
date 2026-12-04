@@ -8,139 +8,35 @@ import {
   RaceApiError,
 } from "./contributions.ts";
 import { frauncesFontData } from "./fonts/fraunces.ts";
+import { racerBody, wheelCenters } from "../src/lib/racerArt.ts";
+import { ridges } from "../src/lib/alpineArt.ts";
 
-function Mountain({
-  left,
-  top,
-  width,
-  color,
-  snow,
-}: {
-  left: number;
-  top: number;
-  width: number;
-  color: string;
-  snow: string;
-}) {
+function MiniCar({ player, bib }: { player: Player; bib: number }) {
   return (
-    <svg
-      width={width}
-      height={310}
-      viewBox={`0 0 ${width} 310`}
-      style={{
-        position: "absolute",
-        left,
-        top,
-      }}
-    >
-      <polygon
-        points={`${width / 2},0 ${width},310 0,310`}
-        fill={color}
-      />
-      <polygon
-        points={`${width / 2},0 ${width * 0.69},118 ${width * 0.59},88 ${width * 0.51},111 ${width * 0.39},86 ${width * 0.31},118`}
-        fill={snow}
-      />
-    </svg>
-  );
-}
-
-function MiniCar({ player, place }: { player: Player; place: number }) {
-  return (
-    <div
-      style={{
-        position: "relative",
-        display: "flex",
-        width: 130,
-        height: 74,
-        alignItems: "flex-end",
-        justifyContent: "center",
-      }}
-    >
-      <div
-        style={{
-          position: "absolute",
-          left: 8,
-          bottom: 8,
-          width: 114,
-          height: 34,
-          borderRadius: 18,
-          backgroundColor: player.color,
-          boxShadow: "0 8px 12px rgba(38,54,34,0.16)",
-        }}
-      />
-      <div
-        style={{
-          position: "absolute",
-          left: 34,
-          top: 8,
-          width: 59,
-          height: 35,
-          borderRadius: "20px 20px 8px 8px",
-          backgroundColor: player.color,
-        }}
-      />
-      <div
-        style={{
-          position: "absolute",
-          left: 48,
-          top: 12,
-          width: 31,
-          height: 22,
-          borderRadius: 12,
-          backgroundColor: "#2d4c4d",
-        }}
-      />
-      {[18, 92].map((left) => (
-        <div
-          key={left}
-          style={{
-            position: "absolute",
-            left,
-            bottom: 0,
-            display: "flex",
-            width: 32,
-            height: 32,
-            alignItems: "center",
-            justifyContent: "center",
-            borderRadius: 16,
-            backgroundColor: "#2d3435",
-            border: "7px solid #ebe2cf",
-          }}
-        />
-      ))}
-      <div
-        style={{
-          position: "absolute",
-          right: 27,
-          bottom: 17,
-          display: "flex",
-          width: 30,
-          height: 30,
-          alignItems: "center",
-          justifyContent: "center",
-          borderRadius: 15,
-          backgroundColor: "#fff8e8",
-          color: player.color,
-          fontFamily: "system-ui",
-          fontSize: 17,
-          fontWeight: 900,
-        }}
-      >
-        {place}
-      </div>
+    <div style={{ display: "flex", position: "relative", width: 144, height: 104 }}>
+      <svg width="144" height="104" viewBox="-60 -58 120 87">
+        {racerBody(bib).map(([fill, path]) => <path key={path} d={path} fill={fill === "paint" ? player.color : fill} />)}
+        {wheelCenters.map(x => <g key={x}>
+          <circle cx={x} cy="13" r="14" fill="#263c48" />
+          <circle cx={x} cy="13" r="8" fill="#ece3cf" />
+          <circle cx={x} cy="13" r="3" fill="#69747a" />
+        </g>)}
+      </svg>
+      <span style={{ position: "absolute", top: 60, left: 71, width: 24, textAlign: "center", fontSize: 16, color: "#263e46" }}>{bib}</span>
     </div>
   );
 }
 
 function PodiumPlayer({
   player,
+  bib,
   place,
   left,
   bottom,
   height,
 }: {
   player: Player;
+  bib: number;
   place: number;
   left: number;
   bottom: number;
@@ -161,7 +57,7 @@ function PodiumPlayer({
       }}
     >
       <div style={{ display: "flex", transform: "scale(1.23)" }}>
-        <MiniCar player={player} place={place} />
+        <MiniCar player={player} bib={bib} />
       </div>
       <div
         style={{
@@ -208,9 +104,9 @@ function PodiumPlayer({
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          borderTop: "7px solid #bda16a",
+          borderTop: `7px solid ${place === 1 ? "#edbe68" : "#b7d1dc"}`,
           borderRadius: "4px 4px 12px 12px",
-          backgroundColor: place === 1 ? "#9e7844" : "#7d6547",
+          backgroundColor: place === 1 ? "#335c68" : "#597b89",
           color: "#fff5df",
         }}
       >
@@ -252,7 +148,7 @@ function Card({
     height: 630,
     overflow: "hidden",
     color: "#fff9e9",
-    backgroundColor: "#e3aa7e",
+    backgroundColor: "#accbda",
     fontFamily: "system-ui",
   };
 
@@ -266,7 +162,7 @@ function Card({
           display: "flex",
           width: 1200,
           height: 630,
-          background: "linear-gradient(180deg, #de9e78 0%, #f0cf94 52%, #9fb675 53%, #557c4a 100%)",
+          background: "linear-gradient(180deg, #86b5cd 0%, #d2e6ee 64%, #e8f1f3 100%)",
         }}
       />
       <div
@@ -280,10 +176,9 @@ function Card({
           backgroundColor: "rgba(255,255,255,.12)",
         }}
       />
-      <Mountain left={-120} top={194} width={430} color="#927e68" snow="#f7ecda" />
-      <Mountain left={140} top={159} width={470} color="#a57d66" snow="#fff3df" />
-      <Mountain left={490} top={195} width={370} color="#8e776b" snow="#f8ecd8" />
-      <Mountain left={795} top={174} width={445} color="#ad8069" snow="#fff2dd" />
+      <svg width="1200" height="470" viewBox="0 0 1200 190" preserveAspectRatio="none" style={{ position: "absolute", left: 0, bottom: 0 }}>
+        {ridges.map(([fill, d]) => <path key={fill} fill={fill} d={d} />)}
+      </svg>
       <div
         style={{
           position: "absolute",
@@ -293,7 +188,7 @@ function Card({
           width: 660,
           height: 400,
           borderRadius: "50%",
-          backgroundColor: "#638548",
+          backgroundColor: "#c5dbe2",
         }}
       />
       <div
@@ -305,7 +200,7 @@ function Card({
           width: 700,
           height: 430,
           borderRadius: "50%",
-          backgroundColor: "#416f44",
+          backgroundColor: "#d7e7eb",
         }}
       />
       <div
@@ -323,7 +218,7 @@ function Card({
         <div
           style={{
             display: "flex",
-            color: "#fff6e7",
+            color: "#2c5061",
             fontFamily: "system-ui",
             fontSize: 17,
             fontWeight: 800,
@@ -337,9 +232,9 @@ function Card({
           style={{
             display: "flex",
             marginTop: 8,
-            color: "#fff9ec",
+            color: "#19394b",
             fontFamily: "Fraunces",
-            fontSize: winner.login.length > 18 ? 72 : 91,
+            fontSize: Math.min(91, Math.floor(1660 / (winner.login.length + 6))),
             fontWeight: 700,
             letterSpacing: -4,
             lineHeight: 1.05,
@@ -351,22 +246,25 @@ function Card({
       {second && (
         <PodiumPlayer
           player={second}
+          bib={players.indexOf(second) + 1}
           place={2}
-          left={190}
+          left={third ? 190 : 330}
           bottom={podiumBase}
           height={305}
         />
       )}
       <PodiumPlayer
         player={winner}
+        bib={players.indexOf(winner) + 1}
         place={1}
-        left={470}
+        left={second && !third ? 610 : 470}
         bottom={podiumBase}
         height={343}
       />
       {third && (
         <PodiumPlayer
           player={third}
+          bib={players.indexOf(third) + 1}
           place={3}
           left={750}
           bottom={podiumBase}
@@ -379,7 +277,7 @@ function Card({
           right: 37,
           bottom: 24,
           display: "flex",
-          color: "rgba(255,250,237,.88)",
+          color: "#284d5d",
           fontFamily: "Fraunces",
           fontSize: 18,
           fontWeight: 700,
@@ -397,6 +295,9 @@ export async function handleCardRequest(
   try {
     const query = parseRaceQuery(request.url);
     const data = await loadCardRace(request, query);
+    if (!data.players.some((player) => player.total > 0)) {
+      return Response.redirect(new URL("/og-default.png", request.url), 307);
+    }
     const response = new ImageResponse(
       <Card
         players={data.players}

@@ -1,27 +1,23 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { drawRaceScene } from "../canvas/alpine";
-import { createRaceFrame } from "../lib/raceMath";
-import type { RaceData } from "../types";
+import type { RaceFrame } from "../types";
 
 interface RaceCanvasProps {
-  data: RaceData;
-  progress: number;
+  frame: RaceFrame;
+  runout: number;
   onLeaderChange?: (login: string | null) => void;
 }
 
-export function RaceCanvas({ data, progress, onLeaderChange }: RaceCanvasProps) {
+export function RaceCanvas({ frame, runout, onLeaderChange }: RaceCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const progressRef = useRef(progress);
+  const frameRef = useRef(frame);
+  const runoutRef = useRef(runout);
   const leaderCallbackRef = useRef(onLeaderChange);
   const lastLeaderRef = useRef<string | null>(null);
 
-  progressRef.current = progress;
+  frameRef.current = frame;
+  runoutRef.current = runout;
   leaderCallbackRef.current = onLeaderChange;
-
-  const playerNames = useMemo(
-    () => data.players.map((player) => player.login).join(", "),
-    [data.players],
-  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -41,7 +37,7 @@ export function RaceCanvas({ data, progress, onLeaderChange }: RaceCanvasProps) 
         canvas.height = Math.floor(height * ratio);
       }
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const frame = createRaceFrame(data, progressRef.current);
+      const frame = frameRef.current;
       if (frame.leaderLogin !== lastLeaderRef.current) {
         if (lastLeaderRef.current && frame.leaderLogin) {
           leaderCallbackRef.current?.(frame.leaderLogin);
@@ -52,6 +48,7 @@ export function RaceCanvas({ data, progress, onLeaderChange }: RaceCanvasProps) 
         width,
         height,
         frame,
+        runout: runoutRef.current,
         timeMs: reducedMotion ? 0 : time,
         compact: width < 620,
       });
@@ -59,14 +56,14 @@ export function RaceCanvas({ data, progress, onLeaderChange }: RaceCanvasProps) 
     };
     animation = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animation);
-  }, [data]);
+  }, []);
 
   return (
     <canvas
       ref={canvasRef}
       className="race-canvas"
       role="img"
-      aria-label={`Contribution race between ${playerNames}`}
+      aria-label={`Alpine race standings: ${frame.players.map(({ player, total, rank }) => `${player.login}, place ${rank}, ${total} contributions`).join("; ")}`}
       data-testid="race-canvas"
     />
   );

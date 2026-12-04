@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Logo } from "../components/Logo";
+import { CarArt } from "../components/CarArt";
 import { SceneryCanvas } from "../components/SceneryCanvas";
 import {
   fetchRaceData,
@@ -20,23 +21,10 @@ import {
   raceQueryString,
 } from "../lib/apiClient";
 import { primeRaceAudio } from "../lib/raceAudio";
-import { addDays, parseIsoDate, todayIso } from "../lib/raceMath";
+import { addDays, CAR_COLORS, parseIsoDate, todayIso } from "../lib/raceMath";
 import type { RaceQuery } from "../types";
 
 const suggestedDrivers = ["burkeholland", "octocat", "sindresorhus", "torvalds"];
-
-function dateLabel(value: string): string {
-  try {
-    return new Intl.DateTimeFormat("en", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(parseIsoDate(value));
-  } catch {
-    return "Choose a date";
-  }
-}
 
 export function LobbyPage() {
   const navigate = useNavigate();
@@ -50,12 +38,12 @@ export function LobbyPage() {
     raceSetup?.users ?? suggestedDrivers,
   );
   const [from, setFrom] = useState(
-    raceSetup?.from ?? `${new Date().getUTCFullYear()}-01-01`,
+    raceSetup?.from ?? addDays(today, -29),
   );
   const [to, setTo] = useState(raceSetup?.to ?? today);
   const [activePreset, setActivePreset] = useState<
     "month" | "year" | "all" | null
-  >(raceSetup ? null : "year");
+  >(raceSetup ? null : "month");
   const [loading, setLoading] = useState<"live" | "demo" | null>(null);
   const [invalidLogins, setInvalidLogins] = useState<string[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<number, string>>({});
@@ -201,29 +189,18 @@ export function LobbyPage() {
 
       <section className="lobby-content" aria-labelledby="lobby-title">
         <div className="lobby-intro">
-          <div className="eyebrow eyebrow--light">
+          <div className="eyebrow">
             <Flag size={14} fill="currentColor" />
-            A friendly race
+            Alpine Winter · Circuit 01
           </div>
           <h1 id="lobby-title">
-            Your green squares.
-            <span>Now with horsepower.</span>
+            Race your
+            <span>green squares.</span>
           </h1>
           <p>
-            Turn GitHub contributions into a tiny, dramatic grand prix.
-            Pick the drivers. We’ll draw the track.
+            Pick your drivers. Watch their GitHub contributions power a 30-second race through the Alps.
           </p>
-          <div className="lobby-facts" aria-label="Race details">
-            <span>
-              <strong>1–10</strong> drivers
-            </span>
-            <span>
-              <strong>30 sec</strong> race
-            </span>
-            <span>
-              <strong>Shareable</strong> finish
-            </span>
-          </div>
+          <CarArt className="lobby-racer" color="#e6534f" bib={1} />
         </div>
 
         <form
@@ -234,15 +211,8 @@ export function LobbyPage() {
           }}
           noValidate
         >
-          <div className="card-kicker">
-            <span>Race setup</span>
-            <span className="world-chip">
-              <Sparkles size={13} />
-              Alpine Winter
-            </span>
-          </div>
           <h2>Who’s on the grid?</h2>
-          <p className="card-description">One GitHub username per driver.</p>
+          <p className="card-description">Add 1–10 GitHub usernames.</p>
 
           <div className="driver-grid">
             {drivers.map((driver, index) => {
@@ -254,17 +224,18 @@ export function LobbyPage() {
                       fieldErrors[index] || invalid ? "driver-row--error" : ""
                     }`}
                   >
-                    <span className="driver-number">{index + 1}</span>
-                    <img
-                      className="driver-avatar"
-                      src={`https://github.com/${encodeURIComponent(driver || "octocat")}.png?size=96`}
-                      alt=""
-                      loading="lazy"
-                      onError={(event) => {
-                        event.currentTarget.src =
-                          "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='48' fill='%23d9e3d8'/%3E%3Ccircle cx='48' cy='39' r='16' fill='%236d8b72'/%3E%3Cpath d='M20 90c4-25 52-25 56 0' fill='%236d8b72'/%3E%3C/svg%3E";
-                      }}
-                    />
+                    <span className="driver-number" style={{ backgroundColor: CAR_COLORS[index] }}>{index + 1}</span>
+                    <span className="driver-portrait" aria-hidden="true">
+                      {(driver.trim()[0] ?? "·").toUpperCase()}
+                      <img
+                        key={driver}
+                        className="driver-avatar"
+                        src={`https://github.com/${encodeURIComponent(driver || "octocat")}.png?size=96`}
+                        alt=""
+                        loading="lazy"
+                        onError={(event) => { event.currentTarget.hidden = true; }}
+                      />
+                    </span>
                     <label className="sr-only" htmlFor={`driver-${index}`}>
                       Driver {index + 1} GitHub username
                     </label>
@@ -318,7 +289,6 @@ export function LobbyPage() {
             <div className="section-heading">
               <div>
                 <span className="field-label">Race window</span>
-                <span className="date-summary">{dateLabel(from)} → {dateLabel(to)}</span>
               </div>
               <CalendarDays size={20} aria-hidden="true" />
             </div>
@@ -411,11 +381,6 @@ export function LobbyPage() {
         </form>
       </section>
 
-      <footer className="lobby-footer">
-        <span>Built for friendly competition, not serious business.</span>
-        <span>Alpine Winter · World 01</span>
-      </footer>
-
       {showFaq && (
         <div className="modal-backdrop" role="presentation" onMouseDown={() => setShowFaq(false)}>
           <section
@@ -438,7 +403,7 @@ export function LobbyPage() {
             <div className="faq-list">
               <div><strong>01</strong><span>GitHub contributions are collected day by day.</span></div>
               <div><strong>02</strong><span>Each contribution moves that player’s toy car.</span></div>
-              <div><strong>03</strong><span>Cars stay on screen, while the live leader sets the pace.</span></div>
+              <div><strong>03</strong><span>Busy days get more track time. The highest total takes the flag.</span></div>
               <div><strong>04</strong><span>Share the finish as a video, social card, or replay.</span></div>
             </div>
             <p className="faq-note">

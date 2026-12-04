@@ -5,6 +5,10 @@ pick any date range, and watch every green square move a toy car through an
 Alpine circuit. The finish can be replayed or exported as a social card and a
 vertical or square video.
 
+The grid, course, and podium share one Alpine Winter setting. The replay skips
+empty days and gives busy days more time. Contributions power each car along a
+fixed course; a rival scoring can pass you, but can never push you backward.
+
 ## Run locally
 
 ```bash

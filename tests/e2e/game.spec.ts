@@ -14,7 +14,7 @@ test("lobby validates live setup and runs an explicit demo", async ({ page }) =>
   await page.goto("/");
   await expect(
     page.getByRole("heading", {
-      name: "Your green squares. Now with horsepower.",
+      name: "Race your green squares.",
     }),
   ).toBeVisible();
   await expect(page.getByLabel(/Driver \d GitHub username/)).toHaveCount(4);
@@ -50,6 +50,72 @@ test("a real-time race lasts 30 seconds and keeps the canvas on screen", async (
   await expect(page.getByTestId("finish-screen")).toBeVisible({ timeout: 38_000 });
   expect(Date.now() - start).toBeGreaterThan(32_000);
   expect(Date.now() - start).toBeLessThan(38_000);
+});
+
+test("the painted cars leave the grid, pass without reversing, and reach a fixed stripe", async ({ page }) => {
+  const players = [["sprinter", "#e6534f", 8, 0], ["closer", "#347fb7", 0, 12]] as const;
+  await page.route("**/api/contributions?**", route => route.fulfill({ json: {
+    from: "2026-01-01", to: "2026-01-02", world: "alpine", source: "demo",
+    players: players.map(([login, color, first, last]) => ({
+      login, color, avatarUrl: "", total: first + last, reachedTotalAt: last ? "2026-01-02" : "2026-01-01",
+      days: [{ date: "2026-01-01", count: first }, { date: "2026-01-02", count: last }],
+    })),
+  } }));
+  await page.clock.install();
+  await page.goto("/race?u=sprinter,closer&from=2026-01-01&to=2026-01-02&demo=1");
+  const canvas = page.getByTestId("race-canvas");
+  await expect(canvas).toBeVisible();
+  const noses = () => canvas.evaluate((el: HTMLCanvasElement) => {
+    const { width, height } = el;
+    const ctx = el.getContext("2d")!;
+    // Measure the paint itself, below each nameplate (not the model or the progress bar).
+    return [[230, 83, 79], [52, 127, 183]].map(([r, g, b], lane) => {
+      const top = Math.floor(height * (0.25 + 0.335 * (lane + 0.44)));
+      const pixels = ctx.getImageData(0, top, width, Math.ceil(height * 0.12)).data;
+      let nose = -1;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] === r && pixels[i + 1] === g && pixels[i + 2] === b) nose = Math.max(nose, (i / 4) % width);
+      }
+      if (nose < 0) throw new Error(`Car ${lane + 1} missing from its lane`);
+      return nose / width;
+    });
+  });
+  const grid = await noses();
+  expect(grid[0]).toBeCloseTo(grid[1], 2);
+  expect(grid[0]).toBeLessThan(0.16);
+  await page.clock.runFor(3_100);
+  const samples = [grid];
+  for (const ms of [6_000, 10_000, 12_000, 2_000]) {
+    await page.clock.fastForward(ms);
+    await page.clock.runFor(60);
+    samples.push(await noses());
+  }
+  const [, launch, middle, pass, flag] = samples;
+  expect(launch[0]).toBeGreaterThan(grid[0] + 0.10);
+  expect(launch[0]).toBeLessThan(0.5);
+  expect(launch[1]).toBeCloseTo(grid[1], 2);
+  expect(middle[0]).toBeGreaterThan(middle[1]);
+  expect(pass[1]).toBeGreaterThan(pass[0]);
+  for (let i = 1; i < samples.length; i++) {
+    for (const lane of [0, 1]) expect(samples[i][lane]).toBeGreaterThanOrEqual(samples[i - 1][lane] - 0.002);
+  }
+  expect(pass[1]).toBeLessThan(0.94);
+  expect(flag[1]).toBeGreaterThanOrEqual(0.957);
+  expect(flag[1]).toBeLessThan(1);
+  await expect(page.getByText("Checkered flag", { exact: true })).toBeVisible();
+  await page.clock.fastForward(1_500);
+  await expect(page.getByRole("heading", { name: "closer wins." })).toBeVisible();
+});
+
+test("an empty race offers a new window instead of crowning a stationary car", async ({ page }) => {
+  await page.route("**/api/contributions?**", route => route.fulfill({ json: {
+    from: "2026-01-01", to: "2026-01-01", world: "alpine", source: "github",
+    players: [{ login: "solo", total: 0, days: [{ date: "2026-01-01", count: 0 }] }],
+  } }));
+  await page.goto("/race?u=solo&from=2026-01-01&to=2026-01-01");
+  await expect(page.getByRole("heading", { name: "No contributions in this window." })).toBeVisible();
+  await page.getByRole("button", { name: "Edit the grid" }).click();
+  await expect(page.getByLabel("Driver 1 GitHub username")).toHaveValue("solo");
 });
 
 test("finish exposes standings, replay links, and the 1200x630 card", async ({

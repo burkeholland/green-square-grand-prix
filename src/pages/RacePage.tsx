@@ -1,4 +1,4 @@
-import { Flag, LoaderCircle, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { Flag, LoaderCircle, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Logo } from "../components/Logo";
@@ -17,6 +17,7 @@ import { FinishPage } from "./FinishPage";
 type LocationState = { race?: RaceData } | null;
 type RacePhase = "loading" | "countdown" | "racing" | "finish" | "error";
 const RACE_DURATION_MS = 30_000;
+const raceDate = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 export function RacePage() {
   const location = useLocation();
@@ -33,6 +34,7 @@ export function RacePage() {
   const [phase, setPhase] = useState<RacePhase>(routeState?.race ? "countdown" : "loading");
   const [countdown, setCountdown] = useState(3);
   const [progress, setProgress] = useState(0);
+  const [runout, setRunout] = useState(0);
   const [soundOn, setSoundOn] = useState(true);
   const [leadCallout, setLeadCallout] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +71,7 @@ export function RacePage() {
   }, [query, routeState?.race]);
 
   useEffect(() => {
-    if (phase !== "countdown") return;
+    if (phase !== "countdown" || !data?.players.some((player) => player.total > 0)) return;
     setCountdown(3);
     let nextCount = 3;
     if (soundOnRef.current) playRaceTone("countdown");
@@ -85,27 +87,31 @@ export function RacePage() {
       }
     }, 1_000);
     return () => window.clearInterval(counts);
-  }, [phase]);
+  }, [phase, data]);
 
   useEffect(() => {
     if (phase !== "racing") return;
     const start = performance.now();
     let animation = 0;
-    let finishTimer = 0;
+    let flagged = false;
     const advance = (now: number) => {
-      const nextProgress = Math.min((now - start) / RACE_DURATION_MS, 1);
+      const elapsed = now - start;
+      const nextProgress = Math.min(elapsed / RACE_DURATION_MS, 1);
       setProgress(nextProgress);
       if (nextProgress >= 1) {
-        if (soundOnRef.current) playRaceTone("finish");
-        finishTimer = window.setTimeout(() => setPhase("finish"), 220);
-        return;
+        if (!flagged && soundOnRef.current) playRaceTone("finish");
+        flagged = true;
+        setRunout(Math.min(1, (elapsed - RACE_DURATION_MS) / 800));
+        if (elapsed >= RACE_DURATION_MS + 1_300) {
+          setPhase("finish");
+          return;
+        }
       }
       animation = requestAnimationFrame(advance);
     };
     animation = requestAnimationFrame(advance);
     return () => {
       cancelAnimationFrame(animation);
-      if (finishTimer) window.clearTimeout(finishTimer);
     };
   }, [phase]);
 
@@ -120,7 +126,7 @@ export function RacePage() {
     if (!login || progress < 0.03 || phase !== "racing") return;
     if (performance.now() - lastCalloutAtRef.current < 2_500) return;
     lastCalloutAtRef.current = performance.now();
-    setLeadCallout(`${login} takes the lead!`);
+    setLeadCallout(login);
     if (soundOnRef.current) playRaceTone("lead");
     if (calloutTimer.current) window.clearTimeout(calloutTimer.current);
     calloutTimer.current = window.setTimeout(() => setLeadCallout(null), 1_700);
@@ -170,6 +176,19 @@ export function RacePage() {
   }
 
   if (!data) return null;
+  if (!data.players.some((player) => player.total > 0)) {
+    return (
+      <main className="race-error-page">
+        <Logo />
+        <section className="race-error-card">
+          <Flag aria-hidden="true" />
+          <h1>No contributions in this window.</h1>
+          <p>Try a longer date range to get the cars moving.</p>
+          <button className="primary-button" onClick={() => navigate("/", { state: { raceSetup: query } })}>Edit the grid</button>
+        </section>
+      </main>
+    );
+  }
   if (phase === "finish") {
     return (
       <FinishPage
@@ -182,13 +201,7 @@ export function RacePage() {
 
   const frame = createRaceFrame(data, progress);
   const currentDate = new Date(`${frame.currentDate}T00:00:00Z`);
-  const currentMonth = Number.isNaN(currentDate.getTime())
-    ? ""
-    : new Intl.DateTimeFormat("en", {
-        month: "long",
-        year: "numeric",
-        timeZone: "UTC",
-      }).format(currentDate);
+  const flag = progress === 1;
 
   return (
     <main className="race-page">
@@ -224,12 +237,12 @@ export function RacePage() {
 
       <section className="race-stage" aria-label="Race track">
         <div className="race-month">
-          <span>Racing through</span>
-          <strong>{currentMonth}</strong>
+          <span>{flag ? "Checkered flag" : progress >= 0.80 ? "Final straight" : "Race day"}</span>
+          <strong>{flag ? `${frame.leaderLogin} wins.` : raceDate.format(currentDate)}</strong>
         </div>
-        <RaceCanvas data={data} progress={progress} onLeaderChange={showLeadChange} />
+        <RaceCanvas frame={frame} runout={runout} onLeaderChange={showLeadChange} />
         <div className="race-stage-actions">
-          <span>{data.players.length} drivers · {frame.dayIndex + 1} race days</span>
+          <span>{data.players.length} {data.players.length === 1 ? "driver" : "drivers"} · Day {frame.dayIndex + 1}</span>
           <button
             type="button"
             onClick={() => {
@@ -247,11 +260,11 @@ export function RacePage() {
             <strong key={countdown}>{countdown}</strong>
           </div>
         )}
-        {leadCallout && phase === "racing" && (
+        {leadCallout && leadCallout === frame.leaderLogin && phase === "racing" && !flag && (
           <div className="lead-callout" key={leadCallout} role="status">
             <Flag size={18} fill="currentColor" />
             <span>Lead change!</span>
-            <strong>{leadCallout.replace(" takes the lead!", "")}</strong>
+            <strong>{leadCallout}</strong>
           </div>
         )}
       </section>

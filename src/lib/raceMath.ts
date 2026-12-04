@@ -14,19 +14,17 @@ export const CAR_COLORS = [
 ];
 
 const DAY_MS = 86_400_000;
-const cumulativeCache = new WeakMap<RaceData, Map<string, number[]>>();
+const courseCache = new WeakMap<RaceData, ReturnType<typeof buildCourse>>();
 
-function cumulativeFor(data: RaceData, player: Player): number[] {
-  let raceCache = cumulativeCache.get(data);
-  if (!raceCache) {
-    raceCache = new Map();
-    cumulativeCache.set(data, raceCache);
-  }
-  const cached = raceCache.get(player.login);
-  if (cached) return cached;
-  const cumulative = cumulativeContributions(player.days);
-  raceCache.set(player.login, cumulative);
-  return cumulative;
+function buildCourse(data: RaceData) {
+  const cumulative = data.players.map((player) => cumulativeContributions(player.days));
+  const days = Math.max(1, ...cumulative.map((totals) => totals.length));
+  let distance = 0;
+  // Give a big scoring day room to play out, without spending seconds on empty years.
+  const splits = Array.from({ length: days }, (_, day) =>
+    (distance += Math.max(0, ...data.players.map((player) => player.days[day]?.count ?? 0))),
+  );
+  return { cumulative, splits, distance, winningScore: Math.max(0, ...data.players.map(p => p.total)) };
 }
 
 export function parseIsoDate(value: string): Date {
@@ -157,22 +155,40 @@ export function reachedTotalDate(days: ContributionDay[], total: number, fallbac
 }
 
 export function createRaceFrame(data: RaceData, raceProgress: number): RaceFrame {
-  const timelineLength = Math.max(...data.players.map((player) => player.days.length), 1);
+  let course = courseCache.get(data);
+  if (!course) {
+    course = buildCourse(data);
+    courseCache.set(data, course);
+  }
+  const { splits, distance, winningScore, cumulative } = course;
   const clampedProgress = Math.max(0, Math.min(1, raceProgress));
-  const dayPosition = clampedProgress * timelineLength;
-  const dayIndex = Math.min(Math.floor(dayPosition), timelineLength - 1);
-  const dayFraction =
-    clampedProgress >= 1 ? 1 : dayPosition - dayIndex;
+  const target = distance * clampedProgress;
+  let dayIndex = 0;
+  let high = splits.length - 1;
+  while (dayIndex < high) {
+    const mid = Math.floor((dayIndex + high) / 2);
+    if (splits[mid] <= target) dayIndex = mid + 1;
+    else high = mid;
+  }
+  if (clampedProgress === 0) dayIndex = 0;
+  const start = splits[dayIndex - 1] ?? 0;
+  const split = splits[dayIndex] - start;
+  const dayFraction = split > 0 ? (target - start) / split : 0;
   const framePlayers = data.players.map((player, lane) => {
-    const cumulative = cumulativeFor(data, player);
-    const previous = dayIndex === 0 ? 0 : cumulative[Math.min(dayIndex - 1, cumulative.length - 1)] ?? 0;
+    const totals = cumulative[lane];
+    const previous = totals[Math.min(dayIndex - 1, totals.length - 1)] ?? 0;
     const dayCount = player.days[dayIndex]?.count ?? 0;
-    const total = Math.floor(previous + dayCount * dayFraction);
-    return { player, total, progress: 0, rank: 0, lane };
+    const earned = previous + dayCount * dayFraction;
+    // Bank a little forward momentum: even an opening-day sweep takes the flag at the bell.
+    const momentum = 0.65 + 0.35 * clampedProgress;
+    const progress = winningScore ? (earned / winningScore) * momentum : 0;
+    const earnedRate = split ? dayCount * distance / split : 0;
+    const speed = winningScore ? (earnedRate * momentum + earned * 0.35) / winningScore : 0;
+    return { player, total: Math.floor(earned), progress, speed, rank: 0, lane };
   });
 
   const sortedTotals = [...framePlayers].sort(
-    (a, b) => b.total - a.total || a.lane - b.lane,
+    (a, b) => b.progress - a.progress || a.lane - b.lane,
   );
   if (clampedProgress >= 1) {
     const finalRanks = new Map(
@@ -188,12 +204,6 @@ export function createRaceFrame(data: RaceData, raceProgress: number): RaceFrame
     });
   }
 
-  const leaderTotal = sortedTotals[0]?.total ?? 0;
-  framePlayers.forEach((entry) => {
-    entry.progress =
-      leaderTotal > 0 ? Math.min(1, entry.total / leaderTotal) : 0;
-  });
-
   return {
     players: framePlayers,
     currentDate:
@@ -201,7 +211,7 @@ export function createRaceFrame(data: RaceData, raceProgress: number): RaceFrame
       data.to,
     dayIndex,
     raceProgress: clampedProgress,
-    leaderLogin: leaderTotal > 0 ? sortedTotals[0].player.login : null,
+    leaderLogin: sortedTotals[0]?.progress > 0 ? sortedTotals[0].player.login : null,
   };
 }
 

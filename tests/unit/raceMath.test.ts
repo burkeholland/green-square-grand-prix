@@ -73,18 +73,46 @@ describe("race math", () => {
     ]);
   });
 
-  it("keeps every non-leader inside the normalized track", () => {
+  it("takes the whole course to reach the flag and never loses ground during a pass", () => {
     const data = race([
-      player("leader", [4, 4, 4]),
-      player("steady", [2, 2, 2]),
+      player("sprinter", [10, 0, 0]),
+      player("closer", [0, 4, 8]),
       player("zero", [0, 0, 0]),
     ]);
-    const frame = createRaceFrame(data, 0.72);
-    expect(frame.players[0].progress).toBe(1);
-    expect(frame.players[1].progress).toBeGreaterThan(0);
-    expect(frame.players[1].progress).toBeLessThan(1);
-    expect(frame.players[2].progress).toBe(0);
-    expect(frame.players.every((entry) => entry.progress >= 0 && entry.progress <= 1)).toBe(true);
+    let previous = createRaceFrame(data, 0);
+    expect(previous.players.map(p => p.progress)).toEqual([0, 0, 0]);
+    for (let tick = 1; tick <= 300; tick++) {
+      const next = createRaceFrame(data, tick / 300);
+      next.players.forEach((p, i) => {
+        expect(p.progress).toBeGreaterThanOrEqual(previous.players[i].progress);
+        expect(p.progress - previous.players[i].progress).toBeLessThan(0.01);
+        if (tick < 300) expect(p.progress).toBeLessThan(1);
+      });
+      expect(next.players[2].progress).toBe(0);
+      previous = next;
+    }
+    expect(createRaceFrame(data, 0.4).leaderLogin).toBe("sprinter");
+    expect(previous.leaderLogin).toBe("closer");
+    expect(previous.players[1].progress).toBe(1);
+  });
+
+  it("spreads one contribution smoothly through a replay with months of empty dates", () => {
+    const data = race([player("solo", [...Array(90).fill(0), 1, ...Array(30).fill(0)])]);
+    const mid = createRaceFrame(data, 0.5);
+    expect(mid.dayIndex).toBe(90);
+    expect(mid.players[0].total).toBe(0);
+    expect(mid.players[0].progress).toBeGreaterThan(0.3);
+    expect(mid.players[0].progress).toBeLessThan(0.6);
+    expect(createRaceFrame(data, 1).players[0]).toMatchObject({ total: 1, progress: 1 });
+  });
+
+  it("does not park an opening-day winner at the finish while the field is still racing", () => {
+    const data = race([player("sprinter", [10, 0]), player("chaser", [0, 9])]);
+    const earlier = createRaceFrame(data, 0.6).players[0];
+    const later = createRaceFrame(data, 0.9).players[0];
+    expect(earlier.total).toBe(10);
+    expect(later.progress).toBeGreaterThan(earlier.progress);
+    expect(later.progress).toBeLessThan(1);
   });
 
   it("keeps zero-contribution players visible with a zero live total", () => {

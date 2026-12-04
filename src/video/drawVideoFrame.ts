@@ -48,13 +48,13 @@ function drawIntro(
   timeMs: number,
 ): void {
   drawLobbyScene(context, width, height, timeMs);
-  context.fillStyle = "rgba(40, 66, 43, 0.2)";
+  context.fillStyle = "rgba(36, 68, 87, 0.16)";
   context.fillRect(0, 0, width, height);
   const cardWidth = width * 0.82;
   const cardX = (width - cardWidth) / 2;
   const cardY = height * 0.15;
   const cardHeight = Math.min(height * 0.48, 650);
-  context.fillStyle = "rgba(250, 244, 230, 0.94)";
+  context.fillStyle = "rgba(245, 251, 252, 0.94)";
   roundedRect(context, cardX, cardY, cardWidth, cardHeight, width * 0.032);
   context.fill();
 
@@ -73,12 +73,9 @@ function drawIntro(
     width / 2,
     cardY + cardHeight * 0.7,
   );
-  context.fillStyle = "#d68c45";
-  roundedRect(context, width * 0.39, cardY + cardHeight * 0.8, width * 0.22, 52, 26);
-  context.fill();
-  context.fillStyle = "#fffaf0";
-  context.font = `800 ${Math.round(width * 0.028)}px ui-sans-serif, system-ui, sans-serif`;
-  context.fillText("ENGINES READY", width / 2, cardY + cardHeight * 0.8 + 27);
+  const first = data.players[0];
+  drawCar(context, width * 0.52, height * 0.73, width * 0.36, first.color, 1);
+  if (data.players[1]) drawCar(context, width * 0.23, height * 0.82, width * 0.25, data.players[1].color, 2);
 }
 
 function drawRace(
@@ -89,15 +86,17 @@ function drawRace(
   raceTime: number,
   timeMs: number,
 ): void {
-  const progress = Math.max(0, Math.min(1, raceTime / (RACE_END - INTRO_END)));
+  const racingTime = RACE_END - INTRO_END - 0.65;
+  const progress = Math.min(1, raceTime / racingTime);
   const frame = createRaceFrame(data, progress);
   drawRaceScene(context, {
     width,
     height,
     frame,
+    runout: Math.min(1, Math.max(0, (raceTime - racingTime) / 0.4)),
     timeMs,
     showLabels: true,
-    labelScale: 3,
+    artScale: 3,
   });
 
   context.fillStyle = "rgba(35, 68, 75, 0.76)";
@@ -134,7 +133,7 @@ function drawPodium(
   timeMs: number,
 ): void {
   drawLobbyScene(context, width, height, timeMs);
-  context.fillStyle = "rgba(38, 67, 39, 0.3)";
+  context.fillStyle = "rgba(27, 57, 78, 0.48)";
   context.fillRect(0, 0, width, height);
   const winner = stableRankPlayers(data.players);
   const podium = [winner[1], winner[0], winner[2]].filter(Boolean);
@@ -144,7 +143,7 @@ function drawPodium(
   context.textBaseline = "middle";
   context.fillStyle = "#fffaf0";
   context.font = `700 ${Math.round(width * 0.07)}px Georgia, serif`;
-  context.fillText("A friendly finish.", width / 2, height * 0.13);
+  context.fillText("The podium.", width / 2, height * 0.13);
   context.font = `650 ${Math.round(width * 0.027)}px ui-sans-serif, system-ui, sans-serif`;
   context.fillText(formatCompactRange(data.from, data.to), width / 2, height * 0.2);
 
@@ -153,18 +152,20 @@ function drawPodium(
     const column = width * (index + 0.58) / (podium.length + 0.16);
     const blockHeight = place === 1 ? height * 0.25 : place === 2 ? height * 0.18 : height * 0.145;
     const blockY = baseY - blockHeight;
-    const carY = blockY - carWidth * 0.17;
-    context.fillStyle = place === 1 ? "#9d7541" : "#785f44";
+    const plateHeight = Math.max(66, carWidth * 0.27);
+    const plateTop = blockY - plateHeight;
+    const carY = plateTop - carWidth * 0.78 * 0.23;
+    context.fillStyle = place === 1 ? "#335c68" : "#597b89";
     roundedRect(context, column - carWidth * 0.47, blockY, carWidth * 0.94, blockHeight, 14);
     context.fill();
-    drawCar(context, column, carY, carWidth * 0.78, player.color, place, timeMs);
-    context.fillStyle = "#f9f0dc";
+    drawCar(context, column, carY, carWidth * 0.78, player.color, data.players.indexOf(player) + 1, timeMs);
+    context.fillStyle = "#f2f8f9";
     roundedRect(
       context,
       column - carWidth * 0.43,
-      blockY - carWidth * 0.28,
+      plateTop,
       carWidth * 0.86,
-      Math.max(52, carWidth * 0.19),
+      plateHeight,
       10,
     );
     context.fill();
@@ -177,10 +178,10 @@ function drawPodium(
       "ui-sans-serif, system-ui, sans-serif",
     );
     context.font = `800 ${loginSize}px ui-sans-serif, system-ui, sans-serif`;
-    context.fillText(`@${player.login}`, column, blockY - carWidth * 0.22);
-    context.fillStyle = "#dfb25b";
+    context.fillText(`@${player.login}`, column, plateTop + plateHeight * 0.32, carWidth * 0.78);
+    context.fillStyle = "#315b6a";
     context.font = `800 ${Math.round(width * 0.022)}px ui-sans-serif, system-ui, sans-serif`;
-    context.fillText(formatNumber(player.total), column, blockY - carWidth * 0.11);
+    context.fillText(formatNumber(player.total), column, plateTop + plateHeight * 0.73);
     context.fillStyle = "#fff6e6";
     context.font = `700 ${Math.round(width * 0.06)}px Georgia, serif`;
     context.fillText(String(place), column, blockY + blockHeight * 0.58);
