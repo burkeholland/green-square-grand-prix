@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f0df" />
+    <meta
+      name="description"
+      content="Turn GitHub contributions into a friendly 30-second race, then share the finish."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Green Square Grand Prix" />
+    <meta
+      property="og:description"
+      content="Pick your drivers. Watch a contribution race. Share the finish."
+    />
+    <meta property="og:image" content="/og-default.png" />
+    <meta property="og:image:alt" content="A friendly Green Square Grand Prix race finish" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="/og-default.png" />
+    <script>
+      (() => {
+        if (location.pathname !== "/race") return;
+        const image = location.origin + "/api/card" + location.search;
+        let meta = document.querySelector('meta[property="og:image"]');
+        if (!meta) {
+          meta = document.createElement("meta");
+          meta.setAttribute("property", "og:image");
+          document.head.appendChild(meta);
+        }
+        meta.setAttribute("content", image);
+        document
+          .querySelector('meta[name="twitter:image"]')
+          ?.setAttribute("content", image);
+      })();
+    </script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%233b6e4c'/%3E%3Cpath d='M10 42h8l7-18h25l6 18h-8l-4-8H26l-4 8z' fill='%23f7f0df'/%3E%3C/svg%3E" />
+    <title>Green Square Grand Prix</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

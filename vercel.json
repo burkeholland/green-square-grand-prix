@@ -1,0 +1,43 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot|bingbot|Googlebot|Applebot|Bluesky|Mastodon|Redditbot|SkypeUriPreview|MicrosoftPreview|Teams|Pinterest|YandexBot|DuckDuckBot|Iframely|Embedly).*"
+        }
+      ],
+      "destination": "/api/share"
+    },
+    {
+      "source": "/race",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot|bingbot|Googlebot|Applebot|Bluesky|Mastodon|Redditbot|SkypeUriPreview|MicrosoftPreview|Teams|Pinterest|YandexBot|DuckDuckBot|Iframely|Embedly).*"
+        }
+      ],
+      "destination": "/api/share"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ]
+}
