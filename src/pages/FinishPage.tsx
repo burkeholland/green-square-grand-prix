@@ -66,7 +66,7 @@ export function FinishPage({ data, query, onRaceAgain }: FinishPageProps) {
   return (
     <main className="finish-page" data-testid="finish-screen">
       <link rel="preload" href={cardUrl} as="image" />
-      <SceneryCanvas className="finish-backdrop" />
+      <SceneryCanvas className="finish-backdrop" at="finish" />
       <div className="finish-shade" />
       <header className="finish-header">
         <Logo />

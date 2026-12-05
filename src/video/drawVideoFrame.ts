@@ -48,15 +48,18 @@ function drawIntro(
   timeMs: number,
 ): void {
   drawLobbyScene(context, width, height, timeMs);
-  context.fillStyle = "rgba(36, 68, 87, 0.16)";
-  context.fillRect(0, 0, width, height);
   const cardWidth = width * 0.82;
   const cardX = (width - cardWidth) / 2;
   const cardY = height * 0.15;
   const cardHeight = Math.min(height * 0.48, 650);
-  context.fillStyle = "rgba(245, 251, 252, 0.94)";
-  roundedRect(context, cardX, cardY, cardWidth, cardHeight, width * 0.032);
+  context.save();
+  context.shadowColor = "rgba(40, 60, 110, 0.22)";
+  context.shadowOffsetY = width * 0.008;
+  context.shadowBlur = width * 0.02;
+  context.fillStyle = "#f7f3ea";
+  roundedRect(context, cardX, cardY, cardWidth, cardHeight, width * 0.02);
   context.fill();
+  context.restore();
 
   drawBadge(context, "A FRIENDLY RACE", cardX + cardWidth * 0.32, cardY + 52, cardWidth * 0.36, 48);
   context.fillStyle = "#29493a";
@@ -74,15 +77,15 @@ function drawIntro(
     cardY + cardHeight * 0.7,
   );
   const first = data.players[0];
-  context.fillStyle = "#e7f2f4";
+  context.fillStyle = "#f4f1ea";
   context.beginPath();
   context.moveTo(0, height * 0.74);
   context.bezierCurveTo(width * 0.35, height * 0.75, width * 0.69, height * 0.90, width, height * 0.94);
   context.lineTo(width, height);
   context.lineTo(0, height);
   context.fill();
-  drawSkier(context, width * 0.62, height * 0.89, width * 0.34, first.color, 1, 0.18);
-  if (data.players[1]) drawSkier(context, width * 0.25, height * 0.81, width * 0.23, data.players[1].color, 2, 0.18);
+  drawSkier(context, width * 0.62, height * 0.89, width * 0.34, first.color, 1, timeMs);
+  if (data.players[1]) drawSkier(context, width * 0.25, height * 0.81, width * 0.23, data.players[1].color, 2, timeMs);
 }
 
 function drawRace(
@@ -100,13 +103,14 @@ function drawRace(
     height,
     frame,
     runout: Math.min(1, Math.max(0, (raceTime - racingTime) / 1.05)),
-    showLabels: true,
-    artScale: 3,
+    timeMs: raceTime * 1000,
   });
 
-  context.fillStyle = "rgba(35, 68, 75, 0.76)";
+  context.fillStyle = "rgba(247, 243, 234, 0.94)";
   context.fillRect(0, 0, width, Math.max(104, height * 0.09));
-  context.fillStyle = "#fffaf0";
+  context.fillStyle = "rgba(40, 60, 110, 0.14)";
+  context.fillRect(0, Math.max(104, height * 0.09), width, 3);
+  context.fillStyle = "#203d4b";
   context.textAlign = "left";
   context.textBaseline = "middle";
   const titleSize = Math.round(width * 0.036);
@@ -124,9 +128,9 @@ function drawRace(
     width * 0.945,
     height * 0.046,
   );
-  context.fillStyle = "rgba(255, 255, 255, 0.28)";
+  context.fillStyle = "rgba(32, 61, 75, 0.14)";
   context.fillRect(width * 0.055, height * 0.077, width * 0.89, 4);
-  context.fillStyle = "#f2cb6c";
+  context.fillStyle = "#2c655e";
   context.fillRect(width * 0.055, height * 0.077, width * 0.89 * progress, 4);
 }
 
@@ -137,16 +141,14 @@ function drawPodium(
   data: RaceData,
   timeMs: number,
 ): void {
-  drawLobbyScene(context, width, height, timeMs);
-  context.fillStyle = "rgba(27, 57, 78, 0.48)";
-  context.fillRect(0, 0, width, height);
+  drawLobbyScene(context, width, height, timeMs, "finish");
   const winner = stableRankPlayers(data.players);
   const podium = [winner[1], winner[0], winner[2]].filter(Boolean);
   const baseY = height * 0.83;
   const skierWidth = Math.min(width * 0.29, 310);
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillStyle = "#fffaf0";
+  context.fillStyle = "#203d4b";
   context.font = `700 ${Math.round(width * 0.07)}px Georgia, serif`;
   context.fillText("The podium.", width / 2, height * 0.13);
   context.font = `650 ${Math.round(width * 0.027)}px ui-sans-serif, system-ui, sans-serif`;
@@ -160,11 +162,11 @@ function drawPodium(
     const plateHeight = Math.max(66, skierWidth * 0.27);
     const plateTop = blockY - plateHeight;
     const bootY = plateTop - skierWidth * 0.78 * 0.06;
-    context.fillStyle = place === 1 ? "#335c68" : "#597b89";
+    context.fillStyle = place === 1 ? "#f2b84b" : place === 2 ? "#7cb7e6" : "#e98b6d";
     roundedRect(context, column - skierWidth * 0.47, blockY, skierWidth * 0.94, blockHeight, 14);
     context.fill();
     drawSkier(context, column, bootY, skierWidth * 0.78, player.color, data.players.indexOf(player) + 1);
-    context.fillStyle = "#f2f8f9";
+    context.fillStyle = "#f7f3ea";
     roundedRect(
       context,
       column - skierWidth * 0.43,
@@ -187,7 +189,7 @@ function drawPodium(
     context.fillStyle = "#315b6a";
     context.font = `800 ${Math.round(width * 0.022)}px ui-sans-serif, system-ui, sans-serif`;
     context.fillText(formatNumber(player.total), column, plateTop + plateHeight * 0.73);
-    context.fillStyle = "#fff6e6";
+    context.fillStyle = "rgba(32, 61, 75, 0.88)";
     context.font = `700 ${Math.round(width * 0.06)}px Georgia, serif`;
     context.fillText(String(place), column, blockY + blockHeight * 0.58);
   });

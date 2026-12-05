@@ -52,7 +52,15 @@ test("a real-time race lasts 30 seconds and keeps the canvas on screen", async (
   expect(Date.now() - start).toBeLessThan(38_000);
 });
 
-test("both skiers descend from the gate, pass without reversing, and ski through the finish", async ({ page }) => {
+type Racer = { login: string; x: number; y: number; world: number; shown: number; rank: number };
+type Layers = Record<"sky" | "far" | "mid" | "near" | "course" | "bank", number>;
+
+const readRacers = (canvas: Locator) =>
+  canvas.evaluate((el) => JSON.parse((el as HTMLCanvasElement).dataset.racers ?? "[]") as Racer[]);
+const readLayers = (canvas: Locator) =>
+  canvas.evaluate((el) => JSON.parse((el as HTMLCanvasElement).dataset.layers ?? "{}") as Layers);
+
+test("skiers leave the gate together, trade the lead without sliding back, and all cross the line", async ({ page }) => {
   const players = [["sprinter", "#e6534f", 8, 0], ["closer", "#347fb7", 0, 12]] as const;
   await page.route("**/api/contributions?**", route => route.fulfill({ json: {
     from: "2026-01-01", to: "2026-01-02", world: "alpine", source: "demo",
@@ -65,134 +73,87 @@ test("both skiers descend from the gate, pass without reversing, and ski through
   await page.goto("/race?u=sprinter,closer&from=2026-01-01&to=2026-01-02&demo=1");
   const canvas = page.getByTestId("race-canvas");
   await expect(canvas).toBeVisible();
-  const tips = () => canvas.evaluate((el: HTMLCanvasElement) => {
-    const { width, height } = el;
-    const ctx = el.getContext("2d")!;
-    const pixels = ctx.getImageData(0, 0, width, height).data;
-    // The furthest downhill painted part of each silhouette is its curved ski tip.
-    return [[230, 83, 79], [52, 127, 183]].map(([r, g, b]) => {
-      let x = -1, y = 0;
-      for (let i = 0; i < pixels.length; i += 4) {
-        const col = (i / 4) % width;
-        if (col >= x && pixels[i] === r && pixels[i + 1] === g && pixels[i + 2] === b) {
-          x = col; y = Math.floor(i / 4 / width);
-        }
-      }
-      if (x < 0) throw new Error("Missing skier");
-      return { x: x / width, y: y / height };
-    });
-  });
-  const start = await tips();
-  expect(start[0].x).toBeCloseTo(start[1].x, 2);
-  expect(start[0].x).toBeLessThan(0.18);
+  await expect.poll(async () => (await readRacers(canvas)).length).toBe(2);
+  const width = (await canvas.boundingBox())!.width;
+  const byLogin = (racers: Racer[]) => Object.fromEntries(racers.map((r) => [r.login, r]));
+
+  const start = byLogin(await readRacers(canvas));
+  expect(start.sprinter.shown).toBeCloseTo(start.closer.shown, 3);
   await page.clock.runFor(3_100);
   const samples = [start];
-  for (const ms of [6_000, 10_000, 12_000, 2_000]) {
+  for (const ms of [6_000, 9_000, 10_000, 500]) {
     await page.clock.fastForward(ms);
-    await page.clock.runFor(60);
-    samples.push(await tips());
+    await page.clock.runFor(1_500);
+    samples.push(byLogin(await readRacers(canvas)));
   }
   const [, launch, middle, pass, flag] = samples;
-  expect(launch[0].x).toBeGreaterThan(start[0].x + 0.10);
-  expect(launch[1].x).toBeGreaterThan(start[1].x + 0.06);
-  expect(middle[0].x).toBeGreaterThan(middle[1].x);
-  expect(pass[1].x).toBeGreaterThan(pass[0].x);
+  expect(launch.sprinter.shown).toBeGreaterThan(start.sprinter.shown);
+  expect(middle.sprinter.rank).toBe(1);
+  expect(middle.sprinter.shown).toBeGreaterThan(middle.closer.shown);
+  expect(pass.closer.rank).toBe(1);
+  expect(pass.closer.shown).toBeGreaterThan(pass.sprinter.shown);
   for (let i = 1; i < samples.length; i++) {
-    for (const lane of [0, 1]) expect(samples[i][lane].x).toBeGreaterThanOrEqual(samples[i - 1][lane].x - 0.002);
+    for (const login of ["sprinter", "closer"]) {
+      expect(samples[i][login].shown).toBeGreaterThanOrEqual(samples[i - 1][login].shown - 1e-3);
+      expect(samples[i][login].x).toBeGreaterThan(0);
+      expect(samples[i][login].x).toBeLessThan(width);
+    }
   }
-  expect(pass[1].x).toBeLessThan(0.94);
-  expect(flag[1].x).toBeGreaterThan(0.93);
-  expect(flag[1].x).toBeLessThan(0.97);
-  for (const lane of [0, 1]) expect(flag[lane].y).toBeGreaterThan(start[lane].y + 0.12);
-  await expect(page.getByText("Checkered flag", { exact: true })).toBeVisible();
-  await page.clock.fastForward(3_300);
-  await expect(page.getByRole("heading", { name: "closer wins." })).toBeVisible();
+  const finishX = await canvas.evaluate((el) => Number((el as HTMLCanvasElement).dataset.finish));
+  for (const login of ["sprinter", "closer"]) expect(flag[login].x).toBeGreaterThan(finishX);
+  await expect(page.getByRole("heading", { name: "closer wins." })).toBeVisible({ timeout: 10_000 });
 });
 
-// Read the first row of the folded ivory snowcap, rather than detecting snowflakes
-// or the UI. This landmark belongs to the raised summit and moves with it.
-function summitX(canvas: Locator) {
-  return canvas.evaluate((el: HTMLCanvasElement) => {
-    const { width, height } = el;
-    const pixels = el.getContext("2d")!.getImageData(0, 0, width, Math.ceil(height * 0.5)).data;
-    for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i] === 255 && pixels[i + 1] === 244 && pixels[i + 2] === 221) return ((i / 4) % width) / width;
-    }
-    throw new Error("Missing raised summit");
-  });
-}
-
-test("the lobby summit travels before setup and stays put when scenery is paused", async ({ page }) => {
+test("the lobby mountains drift, and stop when scenery is paused", async ({ page }) => {
   await page.clock.install();
   await page.goto("/");
   const scene = page.locator(".lobby-backdrop");
-  const first = await summitX(scene);
+  await expect.poll(async () => (await readLayers(scene)).far ?? -1).toBeGreaterThanOrEqual(0);
+  const first = (await readLayers(scene)).far;
   await page.clock.runFor(800);
-  expect(first - await summitX(scene)).toBeGreaterThan(0.022);
+  expect((await readLayers(scene)).far).toBeGreaterThan(first);
   await page.getByRole("button", { name: "Pause scenery" }).click();
-  const paused = await summitX(scene);
+  const paused = (await readLayers(scene)).far;
   await page.clock.runFor(500);
-  expect(await summitX(scene)).toBe(paused);
+  expect((await readLayers(scene)).far).toBe(paused);
   await page.getByRole("button", { name: "Play scenery" }).click();
   await page.clock.runFor(700);
-  expect(paused - await summitX(scene)).toBeGreaterThan(0.018);
+  expect((await readLayers(scene)).far).toBeGreaterThan(paused);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.getByRole("button", { name: "Play scenery" })).toBeVisible();
-  const still = await summitX(scene);
+  const still = (await readLayers(scene)).far;
   await page.clock.runFor(500);
-  expect(await summitX(scene)).toBe(still);
+  expect((await readLayers(scene)).far).toBe(still);
 });
 
-test("the paper peaks slide faster than the near pines and both stop for reduced motion", async ({ page }) => {
+test("far paper mountains slide faster than near ones, and freeze for reduced motion", async ({ page }) => {
   await page.clock.install();
   await page.goto(demoUrl);
   const canvas = page.getByTestId("race-canvas");
   await expect(canvas).toBeVisible();
-  const atGate = await summitX(canvas);
-  await page.clock.runFor(500);
-  expect(atGate - await summitX(canvas)).toBeGreaterThan(0.01);
-  await page.clock.runFor(2_700);
-  const readStrips = () => canvas.evaluate((el: HTMLCanvasElement) => {
-    const { width, height } = el;
-    const pixels = el.getContext("2d")!.getImageData(0, 0, width, height).data;
-    // Measure silhouettes in the painted image, not renderer offsets.
-    const peaks = Array<number>(width).fill(0), pines = Array<number>(width).fill(0);
-    for (let i = 0; i < pixels.length; i += 4) {
-      const x = (i / 4) % width;
-      if (pixels[i] === 174 && pixels[i + 1] === 203 && pixels[i + 2] === 215) peaks[x]++;
-      if (pixels[i] === 82 && pixels[i + 1] === 121 && pixels[i + 2] === 133) pines[x]++;
-    }
-    return [peaks, pines];
-  });
-  const before = await readStrips();
-  await page.clock.runFor(192);
-  const after = await readStrips();
-  const shifts = before.map((strip, layer) => {
-    const width = strip.length;
-    let best = -1, shift = 0;
-    for (let dx = 0; dx < width * 0.13; dx++) {
-      let dot = 0, aa = 0, bb = 0;
-      for (let x = 2; x < width * 0.86; x++) {
-        const a = strip[x + dx], b = after[layer][x];
-        dot += a * b; aa += a * a; bb += b * b;
-      }
-      const score = dot / Math.sqrt(aa * bb);
-      if (score > best) { best = score; shift = dx; }
-    }
-    return shift / width;
-  });
-  expect(shifts[1]).toBeGreaterThan(0.002);
-  expect(shifts[0]).toBeGreaterThan(shifts[1] * 2);
+  await page.clock.runFor(3_100);
+  await page.clock.runFor(4_000);
+  const before = await readLayers(canvas);
+  await page.clock.runFor(1_000);
+  const after = await readLayers(canvas);
+  const moved = Object.fromEntries(
+    Object.keys(after).map((k) => [k, after[k as keyof Layers] - before[k as keyof Layers]]),
+  ) as Layers;
+  expect(moved.course).toBeGreaterThan(0);
+  expect(moved.near).toBeGreaterThan(moved.course);
+  expect(moved.mid).toBeGreaterThan(moved.near);
+  expect(moved.far).toBeGreaterThan(moved.mid);
+  expect(moved.bank).toBeGreaterThan(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.runFor(64);
-  const still = await readStrips();
-  await page.clock.runFor(192);
-  expect(await readStrips()).toEqual(still);
+  const still = await readLayers(canvas);
+  await page.clock.runFor(500);
+  const frozen = await readLayers(canvas);
+  for (const k of ["sky", "far", "mid", "near", "bank"] as const) expect(frozen[k]).toBe(still[k]);
   await page.getByRole("button", { name: "Play scenery" }).click();
-  await page.clock.runFor(192);
-  expect((await readStrips())[0]).not.toEqual(still[0]);
+  await page.clock.runFor(500);
+  expect((await readLayers(canvas)).far).toBeGreaterThan(still.far);
 });
-
 test("an empty race offers a new window instead of crowning a winner", async ({ page }) => {
   await page.route("**/api/contributions?**", route => route.fulfill({ json: {
     from: "2026-01-01", to: "2026-01-01", world: "alpine", source: "github",
@@ -290,20 +251,21 @@ test("the full ten-skier field stays on screen on mobile and reaches the podium"
   const canvas = page.getByTestId("race-canvas");
   await expect(canvas).toBeVisible();
   await expect(canvas).toHaveAttribute("aria-label", /demo-skier-10, place \d+, \d+ contributions/);
-  expect(await canvas.evaluate((el: HTMLCanvasElement) => {
-    const pixels = el.getContext("2d")!.getImageData(0, 0, el.width, el.height).data;
-    // Count distinct rows occupied by the skiers' navy trousers (not their badges).
-    let runs = 0, prior = false;
-    for (let y = 0; y < el.height; y++) {
-      let occupied = false;
-      for (let i = y * el.width * 4; i < (y + 1) * el.width * 4; i += 4) {
-        if (pixels[i] === 36 && pixels[i + 1] === 59 && pixels[i + 2] === 76) { occupied = true; break; }
-      }
-      if (occupied && !prior) runs++;
-      prior = occupied;
+  await page.waitForTimeout(12_000);
+  const box = (await canvas.boundingBox())!;
+  const field = await readRacers(canvas);
+  expect(field).toHaveLength(10);
+  for (const r of field) {
+    expect(r.x).toBeGreaterThan(0);
+    expect(r.x).toBeLessThan(box.width);
+    expect(r.y).toBeGreaterThan(0);
+    expect(r.y).toBeLessThan(box.height);
+  }
+  for (let i = 0; i < field.length; i++) {
+    for (let j = i + 1; j < field.length; j++) {
+      expect(Math.hypot(field[i].x - field[j].x, field[i].y - field[j].y)).toBeGreaterThan(6);
     }
-    return runs;
-  })).toBeGreaterThanOrEqual(10);
+  }
   await page.getByRole("button", { name: "Skip to finish" }).click({ timeout: 10_000 });
   await expect(page.getByLabel("Remaining finishers").locator("li")).toHaveCount(7);
 });

@@ -4,9 +4,10 @@ import { useSceneryMotion } from "./SceneryMotion";
 
 interface SceneryCanvasProps {
   className?: string;
+  at?: "course" | "finish";
 }
 
-export function SceneryCanvas({ className }: SceneryCanvasProps) {
+export function SceneryCanvas({ className, at = "course" }: SceneryCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const elapsed = useRef(0);
   const playing = useSceneryMotion();
@@ -27,7 +28,8 @@ export function SceneryCanvas({ className }: SceneryCanvasProps) {
         canvas.height = Math.round(height * ratio);
       }
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      drawLobbyScene(context, width, height, time);
+      const layers = drawLobbyScene(context, width, height, time, at);
+      if (layers) canvas.dataset.layers = JSON.stringify(layers);
     };
 
     let animation = 0;
@@ -53,7 +55,7 @@ export function SceneryCanvas({ className }: SceneryCanvasProps) {
       resize.disconnect();
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [playing]);
+  }, [playing, at]);
 
   return <canvas ref={canvasRef} className={className} aria-hidden="true" />;
 }
