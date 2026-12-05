@@ -18,6 +18,11 @@ test("lobby validates live setup and runs an explicit demo", async ({ page }) =>
     }),
   ).toBeVisible();
   await expect(page.getByLabel(/Skier \d GitHub username/)).toHaveCount(4);
+  await expect(page.getByLabel("From", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Custom" }).click();
+  await expect(page.getByLabel("From", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Last 30 days" }).click();
+  await expect(page.getByLabel("From", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Start the race" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "Live GitHub data is not configured" }),
@@ -31,18 +36,18 @@ test("a real-time race lasts 30 seconds and keeps the canvas on screen", async (
   const start = Date.now();
   await page.goto(demoUrl);
   await expect(page.getByTestId("race-canvas")).toBeVisible();
-  await expect(page.getByText("At the start gate")).toBeVisible();
+  await expect(page.locator(".countdown")).toBeVisible();
   await expect(page.getByLabel("Mute race sounds")).toBeVisible();
   await page.waitForTimeout(4_000);
   const beforeMute = Number.parseInt(
-    (await page.locator(".race-header-progress > span").innerText()).replace("%", ""),
+    (await page.getByRole("progressbar", { name: "Race progress" }).getAttribute("aria-valuenow")) ?? "0",
     10,
   );
   await page.getByLabel("Mute race sounds").click();
   await expect
     .poll(async () =>
       Number.parseInt(
-        (await page.locator(".race-header-progress > span").innerText()).replace("%", ""),
+        (await page.getByRole("progressbar", { name: "Race progress" }).getAttribute("aria-valuenow")) ?? "0",
         10,
       ),
     )
@@ -81,12 +86,27 @@ test("skiers leave the gate together, trade the lead without sliding back, and a
   expect(start.sprinter.shown).toBeCloseTo(start.closer.shown, 3);
   await page.clock.runFor(3_100);
   const samples = [start];
-  for (const ms of [6_000, 9_000, 10_000, 500]) {
+  for (const ms of [6_000, 9_000, 10_000]) {
     await page.clock.fastForward(ms);
     await page.clock.runFor(1_500);
     samples.push(byLogin(await readRacers(canvas)));
   }
-  const [, launch, middle, pass, flag] = samples;
+  // Coast through the runout in small steps and keep the last frame drawn before results replace the race.
+  let finishX = Number.NaN;
+  for (let step = 0; step < 40 && (await canvas.count()); step++) {
+    const frame = await canvas
+      .evaluate((el) => {
+        const { racers, finish } = (el as HTMLCanvasElement).dataset;
+        return { racers: JSON.parse(racers ?? "[]") as Racer[], finish: Number(finish) };
+      }, undefined, { timeout: 1_000 })
+      .catch(() => null);
+    if (!frame?.racers.length) break;
+    samples.push(byLogin(frame.racers));
+    finishX = frame.finish;
+    await page.clock.runFor(250);
+  }
+  const [, launch, middle, pass] = samples;
+  const flag = samples[samples.length - 1];
   expect(launch.sprinter.shown).toBeGreaterThan(start.sprinter.shown);
   expect(middle.sprinter.rank).toBe(1);
   expect(middle.sprinter.shown).toBeGreaterThan(middle.closer.shown);
@@ -99,7 +119,6 @@ test("skiers leave the gate together, trade the lead without sliding back, and a
       expect(samples[i][login].x).toBeLessThan(width);
     }
   }
-  const finishX = await canvas.evaluate((el) => Number((el as HTMLCanvasElement).dataset.finish));
   for (const login of ["sprinter", "closer"]) expect(flag[login].x).toBeGreaterThan(finishX);
   await expect(page.getByRole("heading", { name: "closer wins." })).toBeVisible({ timeout: 10_000 });
 });
@@ -172,12 +191,8 @@ test("finish exposes standings, replay links, and the 1200x630 card", async ({
   await finishRace(page);
   await expect(page.getByRole("heading", { name: /wins\./ })).toBeVisible();
   await expect(page.getByLabel("Remaining finishers")).toBeVisible();
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: "Share the finish" });
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByText("1200 × 630", { exact: true })).toBeVisible();
-  await sheet.getByRole("button", { name: "Copy", exact: true }).click();
-  await expect(sheet.getByRole("button", { name: "Copied" })).toBeVisible();
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
   const response = await request.get(
     "/api/card?u=burkeholland%2Coctocat%2Csindresorhus%2Ctorvalds&from=2026-01-01&to=2026-12-03&world=alpine&demo=1",
   );
@@ -196,11 +211,11 @@ test("finish exposes standings, replay links, and the 1200x630 card", async ({
 test("browser studio renders both video formats", async ({ page }) => {
   test.setTimeout(240_000);
   await finishRace(page);
-  await page.getByRole("button", { name: /Create share video/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Make the race replay." });
+  await page.getByRole("button", { name: "Share video" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share video" });
   await expect(dialog).toBeVisible();
 
-  await dialog.getByRole("button", { name: "Create vertical video" }).click();
+  await dialog.getByRole("button", { name: "Make video" }).click();
   await expect(dialog.locator("video")).toBeVisible({ timeout: 120_000 });
   const vertical = await dialog.locator("video").evaluate(async (node) => {
     const video = node as HTMLVideoElement;
@@ -210,8 +225,8 @@ test("browser studio renders both video formats", async ({ page }) => {
   expect(vertical.bytes).toBeGreaterThan(20_000);
   expect(vertical.type).toMatch(/^video\/(mp4|webm)$/);
 
-  await dialog.getByRole("radio", { name: /Social feed/ }).click();
-  await dialog.getByRole("button", { name: "Create square video" }).click();
+  await dialog.getByRole("radio", { name: "Square" }).click();
+  await dialog.getByRole("button", { name: "Make video" }).click();
   await expect(dialog.locator("video")).toBeVisible({ timeout: 120_000 });
   const square = await dialog.locator("video").evaluate(async (node) => {
     const video = node as HTMLVideoElement;
@@ -231,22 +246,22 @@ test("video studio falls back to WebM without WebCodecs", async ({ page }) => {
     });
   });
   await finishRace(page);
-  await page.getByRole("button", { name: /Create share video/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Make the race replay." });
-  await dialog.getByRole("button", { name: "Create vertical video" }).click();
+  await page.getByRole("button", { name: "Share video" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share video" });
+  await dialog.getByRole("button", { name: "Make video" }).click();
   await expect(dialog.locator("video")).toBeVisible({ timeout: 70_000 });
-  await expect(dialog.getByRole("button", { name: "Download .webm" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Download" })).toBeVisible();
 });
 
 test("the full ten-skier field stays on screen on mobile and reaches the podium", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   for (let index = 5; index <= 10; index += 1) {
-    await page.getByRole("button", { name: /Add another skier/ }).click();
+    await page.getByRole("button", { name: "Add skier" }).click();
     await page.getByLabel(`Skier ${index} GitHub username`).fill(`demo-skier-${index}`);
   }
   await expect(page.getByLabel(/Skier \d+ GitHub username/)).toHaveCount(10);
-  await expect(page.getByRole("button", { name: /Add another skier/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add skier" })).toHaveCount(0);
   await page.getByRole("button", { name: "Try a demo race" }).click();
   const canvas = page.getByTestId("race-canvas");
   await expect(canvas).toBeVisible();
@@ -285,7 +300,7 @@ test("mobile lobby and finish avoid horizontal overflow", async ({ page }) => {
     scroll: document.documentElement.scrollWidth,
   }));
   expect(finishWidth.scroll).toBeLessThanOrEqual(finishWidth.client);
-  await expect(page.getByRole("button", { name: /Create share video/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share video" })).toBeVisible();
 });
 
 test("invalid replay links expose a recoverable error", async ({ page }) => {

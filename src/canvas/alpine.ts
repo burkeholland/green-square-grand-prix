@@ -102,12 +102,10 @@ export function drawVideoEndCard(
   context.fillStyle = "#203d4b";
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.font = `700 ${Math.round(width * 0.075)}px Georgia, serif`;
-  context.fillText("Checkered flag", width / 2, height * 0.35);
   context.font = `700 ${Math.round(width * 0.105)}px Georgia, serif`;
-  context.fillText(`@${winnerLogin} wins.`, width / 2, height * 0.48, width * 0.8);
+  context.fillText(`@${winnerLogin} wins.`, width / 2, height * 0.45, width * 0.8);
   context.font = `600 ${Math.round(width * 0.036)}px ui-sans-serif, system-ui, sans-serif`;
-  context.fillText(`${formatNumber(winnerTotal)} contributions`, width / 2, height * 0.565);
+  context.fillText(`${formatNumber(winnerTotal)} contributions`, width / 2, height * 0.54);
   context.font = `700 ${Math.round(width * 0.032)}px ui-sans-serif, system-ui, sans-serif`;
   context.fillStyle = "#315c69";
   context.fillText(siteUrl.replace(/^https?:\/\//, ""), width / 2, height * 0.75);

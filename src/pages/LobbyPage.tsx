@@ -1,16 +1,11 @@
 import {
   ArrowRight,
-  CalendarDays,
-  Check,
-  CircleHelp,
   Flag,
   LoaderCircle,
   Plus,
-  Sparkles,
   Trash2,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { useDialogFocus } from "../hooks/useDialogFocus";
+import { useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Logo } from "../components/Logo";
 import { SkierArt } from "../components/SkierArt";
@@ -49,18 +44,6 @@ export function LobbyPage() {
   const [invalidLogins, setInvalidLogins] = useState<string[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<number, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [showFaq, setShowFaq] = useState(false);
-  const faqRef = useRef<HTMLElement>(null);
-  useDialogFocus(faqRef, showFaq);
-
-  useEffect(() => {
-    if (!showFaq) return;
-    const closeFaq = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setShowFaq(false);
-    };
-    document.addEventListener("keydown", closeFaq);
-    return () => document.removeEventListener("keydown", closeFaq);
-  }, [showFaq]);
 
   const updateSkier = (index: number, value: string) => {
     setSkiers((current) =>
@@ -180,29 +163,17 @@ export function LobbyPage() {
         <Logo />
         <div className="scenery-actions">
           <SceneryMotionButton />
-          <button
-            type="button"
-            className="icon-text-button"
-            onClick={() => setShowFaq(true)}
-          >
-            <CircleHelp size={18} />
-            How it works
-          </button>
         </div>
       </header>
 
       <section className="lobby-content" aria-labelledby="lobby-title">
         <div className="lobby-intro">
-          <div className="eyebrow">
-            <Flag size={14} fill="currentColor" />
-            Alpine Downhill · Run 01
-          </div>
           <h1 id="lobby-title">
             Race your
             <span>green squares.</span>
           </h1>
           <p>
-            Pick your skiers. Their GitHub contributions decide who pulls ahead on a 30-second downhill run.
+            Every GitHub contribution pushes your skier downhill.
           </p>
           <SkierArt className="lobby-racer" color="#e6534f" bib={1} />
         </div>
@@ -216,7 +187,6 @@ export function LobbyPage() {
           noValidate
         >
           <h2>Who’s skiing?</h2>
-          <p className="card-description">Add 1–10 GitHub usernames.</p>
 
           <div className="skier-grid">
             {skiers.map((skier, index) => {
@@ -283,20 +253,12 @@ export function LobbyPage() {
               onClick={() => setSkiers((current) => [...current, ""])}
             >
               <Plus size={16} />
-              Add another skier
-              <span>{skiers.length}/10</span>
+              Add skier
             </button>
           )}
 
-          <div className="setup-divider" />
           <div className="date-section">
-            <div className="section-heading">
-              <div>
-                <span className="field-label">Race window</span>
-              </div>
-              <CalendarDays size={20} aria-hidden="true" />
-            </div>
-            <div className="date-presets" aria-label="Quick date ranges">
+            <div className="date-presets" role="group" aria-label="Contributions from">
               {[
                 ["month", "Last 30 days"],
                 ["year", "This year"],
@@ -305,14 +267,23 @@ export function LobbyPage() {
                 <button
                   type="button"
                   className={activePreset === value ? "is-active" : ""}
+                  aria-pressed={activePreset === value}
                   key={value}
                   onClick={() => applyPreset(value as "month" | "year" | "all")}
                 >
-                  {activePreset === value && <Check size={13} />}
                   {label}
                 </button>
               ))}
+              <button
+                type="button"
+                className={activePreset === null ? "is-active" : ""}
+                aria-pressed={activePreset === null}
+                onClick={() => setActivePreset(null)}
+              >
+                Custom
+              </button>
             </div>
+            {activePreset === null && (
             <div className="date-inputs">
               <label>
                 <span>From</span>
@@ -344,6 +315,7 @@ export function LobbyPage() {
                 />
               </label>
             </div>
+            )}
           </div>
 
           {formError && (
@@ -366,7 +338,6 @@ export function LobbyPage() {
               <>
                 <Flag size={19} fill="currentColor" />
                 Start the race
-                <ArrowRight className="button-arrow" size={18} />
               </>
             )}
           </button>
@@ -376,48 +347,12 @@ export function LobbyPage() {
             disabled={startDisabled}
             onClick={() => void startRace(true)}
           >
-            {loading === "demo" ? <LoaderCircle className="spin" size={16} /> : <Sparkles size={16} />}
+            {loading === "demo" && <LoaderCircle className="spin" size={16} />}
             Try a demo race
           </button>
-          <p className="setup-footnote">
-            Public profiles only. Private contributions count when you make them visible on GitHub.
-          </p>
         </form>
       </section>
 
-      {showFaq && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={() => setShowFaq(false)}>
-          <section
-            ref={faqRef}
-            className="info-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="faq-title"
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <button
-              className="modal-close"
-              onClick={() => setShowFaq(false)}
-              aria-label="Close how it works"
-            >
-              ×
-            </button>
-            <div className="eyebrow">A 30-second replay</div>
-            <h2 id="faq-title">Every green square becomes a little boost.</h2>
-            <div className="faq-list">
-              <div><strong>01</strong><span>GitHub contributions are collected day by day.</span></div>
-              <div><strong>02</strong><span>Everyone glides. Each contribution gives that skier a push.</span></div>
-              <div><strong>03</strong><span>Busy days get more time on the slope. The highest total wins.</span></div>
-              <div><strong>04</strong><span>Share the finish as a video, social card, or replay.</span></div>
-            </div>
-            <p className="faq-note">
-              Commits, pull requests, issues, reviews, and other public profile
-              contributions are included. Private activity counts only if GitHub
-              shows it on the profile.
-            </p>
-          </section>
-        </div>
-      )}
     </main>
   );
 }

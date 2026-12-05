@@ -3,7 +3,7 @@ import {
   Download,
   Film,
   LoaderCircle,
-  Monitor,
+  Square,
   RectangleVertical,
   Share2,
   X,
@@ -25,24 +25,9 @@ interface RenderedVideo {
   extension: "mp4" | "webm";
 }
 
-const formats: Array<{
-  id: VideoFormat;
-  label: string;
-  note: string;
-  dimensions: string;
-}> = [
-  {
-    id: "vertical",
-    label: "Stories & Shorts",
-    note: "TikTok · Reels · Shorts",
-    dimensions: "1080 × 1920",
-  },
-  {
-    id: "square",
-    label: "Social feed",
-    note: "X · LinkedIn · Instagram",
-    dimensions: "1080 × 1080",
-  },
+const formats: Array<{ id: VideoFormat; label: string }> = [
+  { id: "vertical", label: "Vertical" },
+  { id: "square", label: "Square" },
 ];
 
 export function VideoDialog({ data, onClose }: VideoDialogProps) {
@@ -116,14 +101,17 @@ export function VideoDialog({ data, onClose }: VideoDialogProps) {
     );
   };
 
+  const videoFile = video
+    ? new File([video.blob], `green-square-grand-prix-${format}.${video.extension}`, {
+        type: video.blob.type,
+      })
+    : null;
+  const canShareFile = Boolean(videoFile && navigator.canShare?.({ files: [videoFile] }));
+
   const share = async () => {
-    if (!video) return;
-    const file = new File(
-      [video.blob],
-      `green-square-grand-prix-${format}.${video.extension}`,
-      { type: video.blob.type },
-    );
-    if (navigator.canShare?.({ files: [file] })) {
+    if (!videoFile) return;
+    const file = videoFile;
+    if (canShareFile) {
       try {
         await navigator.share({
           title: "Green Square Grand Prix",
@@ -158,12 +146,7 @@ export function VideoDialog({ data, onClose }: VideoDialogProps) {
           <X size={19} />
         </button>
         <div className="video-dialog__intro">
-          <div className="eyebrow"><Film size={14} /> Browser video studio</div>
-          <h2 id="video-title">Make the race replay.</h2>
-          <p>
-            Rendered on this device. No upload, no watermark, and ready to post in
-            about 18 seconds of playtime.
-          </p>
+          <h2 id="video-title">Share video</h2>
         </div>
 
         <div className="video-format-grid" role="radiogroup" aria-label="Video format">
@@ -181,14 +164,10 @@ export function VideoDialog({ data, onClose }: VideoDialogProps) {
                 {option.id === "vertical" ? (
                   <RectangleVertical size={24} />
                 ) : (
-                  <Monitor size={24} />
+                  <Square size={22} />
                 )}
               </span>
-              <span>
-                <strong>{option.label}</strong>
-                <small>{option.note}</small>
-                <em>{option.dimensions}</em>
-              </span>
+              <strong>{option.label}</strong>
               {format === option.id && <Check className="format-check" size={17} />}
             </button>
           ))}
@@ -205,14 +184,12 @@ export function VideoDialog({ data, onClose }: VideoDialogProps) {
           ) : (
             <div className={`video-preview__empty video-preview__empty--${format}`}>
               <span className="preview-play"><Film size={28} /></span>
-              <strong>Your race, ready for the feed</strong>
-              <small>Intro · race · podium · end card</small>
             </div>
           )}
           {rendering && (
             <div className="render-overlay" role="status" aria-live="polite">
               <LoaderCircle className="spin" size={34} />
-              <strong>Rendering every green square</strong>
+
               <span>{Math.round(progress * 100)}%</span>
               <div className="render-progress">
                 <i style={{ width: `${Math.max(2, progress * 100)}%` }} />
@@ -227,12 +204,14 @@ export function VideoDialog({ data, onClose }: VideoDialogProps) {
             <>
               <button className="primary-button" onClick={save}>
                 <Download size={18} />
-                Download .{video.extension}
+                Download
               </button>
-              <button className="secondary-button" onClick={share}>
-                <Share2 size={18} />
-                Share video
-              </button>
+              {canShareFile && (
+                <button className="secondary-button" onClick={share}>
+                  <Share2 size={18} />
+                  Share
+                </button>
+              )}
             </>
           ) : (
             <button
@@ -248,14 +227,12 @@ export function VideoDialog({ data, onClose }: VideoDialogProps) {
               ) : (
                 <>
                   <Film size={18} />
-                  Create {format === "vertical" ? "vertical" : "square"} video
+                  Make video
                 </>
               )}
             </button>
           )}
-          <p>
-            MP4 when WebCodecs is available. WebM fallback otherwise.
-          </p>
+
         </div>
       </section>
     </div>

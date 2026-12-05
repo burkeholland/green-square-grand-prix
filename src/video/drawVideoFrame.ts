@@ -22,24 +22,6 @@ function fitText(
   return Math.max(size + 2, 22);
 }
 
-function drawBadge(
-  context: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-): void {
-  context.fillStyle = "rgba(255, 250, 237, 0.94)";
-  roundedRect(context, x, y, width, height, height / 2);
-  context.fill();
-  context.fillStyle = "#3e6748";
-  context.font = `800 ${Math.round(height * 0.34)}px ui-sans-serif, system-ui, sans-serif`;
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(text, x + width / 2, y + height / 2 + 1);
-}
-
 function drawIntro(
   context: CanvasRenderingContext2D,
   width: number,
@@ -61,7 +43,6 @@ function drawIntro(
   context.fill();
   context.restore();
 
-  drawBadge(context, "A FRIENDLY RACE", cardX + cardWidth * 0.32, cardY + 52, cardWidth * 0.36, 48);
   context.fillStyle = "#29493a";
   context.textAlign = "center";
   context.textBaseline = "middle";
@@ -149,10 +130,8 @@ function drawPodium(
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillStyle = "#203d4b";
-  context.font = `700 ${Math.round(width * 0.07)}px Georgia, serif`;
-  context.fillText("The podium.", width / 2, height * 0.13);
-  context.font = `650 ${Math.round(width * 0.027)}px ui-sans-serif, system-ui, sans-serif`;
-  context.fillText(formatCompactRange(data.from, data.to), width / 2, height * 0.2);
+  context.font = `650 ${Math.round(width * 0.034)}px ui-sans-serif, system-ui, sans-serif`;
+  context.fillText(formatCompactRange(data.from, data.to), width / 2, height * 0.14);
 
   podium.forEach((player, index) => {
     const place = winner.findIndex((entry) => entry.login === player.login) + 1;

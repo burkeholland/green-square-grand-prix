@@ -137,9 +137,7 @@ export function RacePage() {
     return (
       <main className="race-loading">
         <Logo />
-        <div className="loading-flag" aria-hidden="true">🏁</div>
-        <h1>Opening the start gate</h1>
-        <p>Collecting every green square…</p>
+        <h1>Heading to the start gate</h1>
         <LoaderCircle className="spin" size={24} aria-label="Loading race" />
       </main>
     );
@@ -209,12 +207,9 @@ export function RacePage() {
       <header className="race-header">
         <Logo compact />
         <div className="race-context">
-          <span>Alpine Downhill</span>
-          <span aria-hidden="true">·</span>
-          <strong>{data.source === "demo" ? "Demo race" : "Live contributions"}</strong>
+          {data.source === "demo" && <span className="demo-tag">Demo</span>}
         </div>
         <div className="race-header-progress">
-          <span>{Math.round(progress * 100)}%</span>
           <div
             className="race-progress-track"
             role="progressbar"
@@ -241,12 +236,10 @@ export function RacePage() {
 
       <section className="race-stage" aria-label="Downhill ski course">
         <div className="race-month">
-          <span>{flag ? "Checkered flag" : progress >= 0.80 ? "Final descent" : "Race day"}</span>
           <strong>{flag ? `${frame.leaderLogin} wins.` : raceDate.format(currentDate)}</strong>
         </div>
         <RaceCanvas frame={frame} runout={runout} onLeaderChange={showLeadChange} />
         <div className="race-stage-actions">
-          <span>{data.players.length} {data.players.length === 1 ? "skier" : "skiers"} · Day {frame.dayIndex + 1}</span>
           <button
             type="button"
             onClick={() => {
@@ -260,15 +253,12 @@ export function RacePage() {
 
         {phase === "countdown" && (
           <div className="countdown" aria-live="assertive">
-            <span>At the start gate</span>
             <strong key={countdown}>{countdown}</strong>
           </div>
         )}
         {leadCallout && leadCallout === frame.leaderLogin && phase === "racing" && !flag && (
           <div className="lead-callout" key={leadCallout} role="status">
-            <Flag size={18} fill="currentColor" />
-            <span>Lead change!</span>
-            <strong>{leadCallout}</strong>
+            <strong>{leadCallout}</strong> takes the lead
           </div>
         )}
       </section>
