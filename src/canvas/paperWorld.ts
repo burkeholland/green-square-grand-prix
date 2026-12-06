@@ -2,6 +2,7 @@
 // The paper downhill. Ported from the approved handmade prototype: construction paper,
 // card, toothpicks and yarn. Far sheets slide fastest; the course and front bank slide slowest.
 import type { RaceFrame } from "../types";
+import { SQUARE_GREENS, contributionLevel } from "../lib/raceMath";
 
 const TAU = Math.PI * 2;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -776,6 +777,26 @@ function layerRace(g, W, H, t, dt, race) {
     }
   }
 
+  // each skier leaves one paper square per day: their contribution graph, laid in the snow
+  const sqs = state.squares ||= [];
+  for (const dr of race.drops || []) {
+    const R = race.racers[dr.i]; if (!R) continue;
+    const k = sqs.length + dr.i * 31;
+    sqs.push({ w: dr.w, d: cD(dr.w) + R.laneD * half * .78 + (hash(k, 51) - .5) * H * .003, lv: dr.lv, r: (hash(k, 52) - .5) * .5 });
+  }
+  state.squares = sqs.filter(q => q.w - scroll > G.sMin - H * .02);
+  const sqA = H * .0043, ink = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()], shade = new Path2D();
+  for (const q of state.squares) {
+    const s = q.w - scroll; if (s > G.sMax + H * .02) continue;
+    const c = Math.cos(q.r) * sqA, sn = Math.sin(q.r) * sqA;
+    const pts = [[-c + sn, -sn - c], [c + sn, sn - c], [c - sn, sn + c], [-c - sn, -sn + c]].map(([x, y]) => pt(s + x, q.d + y));
+    pts.forEach((p, j) => j ? ink[q.lv].lineTo(p.x, p.y) : ink[q.lv].moveTo(p.x, p.y)); ink[q.lv].closePath();
+    if (q.lv) { pts.forEach((p, j) => j ? shade.lineTo(p.x + sqA * .25, p.y + sqA * .45) : shade.moveTo(p.x + sqA * .25, p.y + sqA * .45)); shade.closePath(); }
+  }
+  g.fillStyle = 'rgba(30,34,66,.2)'; g.fill(shade);
+  g.globalAlpha = .55; g.fillStyle = SQUARE_GREENS[0]; g.fill(ink[0]); g.globalAlpha = 1;
+  for (let lv = 1; lv < 5; lv++) { g.fillStyle = SQUARE_GREENS[lv]; g.fill(ink[lv]); }
+
   // pencil ski tracks
   if (dt > 0) race.racers.forEach((R, i) => {
     const p = racerPos(G, R, scroll), hs = state.hist[i] ||= [], last = hs[hs.length - 1];
@@ -1120,6 +1141,12 @@ export function drawPaperSkier(g, o) {
 // ---------- the race, driven by real contribution data ----------
 const states = new WeakMap();
 const START_W = .1, COURSE = 4.8, COAST = .31;
+const maxCounts = new WeakMap();
+const maxCount = player => {
+  let m = maxCounts.get(player);
+  if (m === undefined) { m = player.days.reduce((a, d) => Math.max(a, d.count), 0); maxCounts.set(player, m); }
+  return m;
+};
 const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 
 export interface PaperRaceOptions {
@@ -1189,6 +1216,21 @@ export function drawPaperRace(g, o) {
     }
     return d;
   });
+  // as each calendar day passes, every skier drops that day's square where they are
+  const drops = [], di = frame.dayIndex ?? 0;
+  if (st.day === undefined) st.day = p > 0 ? di : -1;
+  if (di > st.day) {
+    const span = di - st.day;
+    frame.players.forEach((fp, i) => {
+      const days = fp.player.days, max = maxCount(fp.player);
+      const from = st.prevD?.[i] ?? disp[i];
+      for (let dd = st.day + 1; dd <= di; dd++) {
+        if (!days[dd]) continue;
+        drops.push({ i, w: lerp(from, disp[i], (dd - st.day) / span), lv: contributionLevel(days[dd].count, max) });
+      }
+    });
+    st.day = di;
+  }
   st.prevD = disp.slice();
   st.prevA = actual.slice();
   const spread = wLead - Math.min(...disp);
@@ -1215,7 +1257,7 @@ export function drawPaperRace(g, o) {
       speedK: clamp((st.vel[i] ?? 0) / (SPEED.fg * Hs), 0, 1.6),
     };
   });
-  const race = { scroll, camVel, wStart: w0, wFin: w0 + L, racers, out: [] };
+  const race = { scroll, camVel, wStart: w0, wFin: w0 + L, racers, drops, out: [] };
 
   layerSky(g, W, H, T);
   g.save(); g.translate(0, oy);

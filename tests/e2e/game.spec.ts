@@ -80,8 +80,11 @@ test("a real-time race lasts 30 seconds and keeps the canvas on screen", async (
   await page.goto(demoUrl);
   await expect(page.getByTestId("race-canvas")).toBeVisible();
   await expect(page.locator(".countdown")).toBeVisible();
+  await expect(page.locator(".square-row")).toHaveCount(4);
+  await expect(page.locator(".square-row").first().locator("rect")).not.toHaveCount(0);
   await expect(page.getByLabel("Mute race sounds")).toBeVisible();
   await page.waitForTimeout(4_000);
+  await expect(page.locator(".countdown")).toHaveCount(0);
   const beforeMute = Number.parseInt(
     (await page.getByRole("progressbar", { name: "Race progress" }).getAttribute("aria-valuenow")) ?? "0",
     10,

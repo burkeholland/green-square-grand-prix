@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  contributionLevel,
   createRaceFrame,
   enumerateDates,
   parseIsoDate,
@@ -64,6 +65,13 @@ describe("date range helpers", () => {
 });
 
 describe("race math", () => {
+  it("shades days like GitHub, from empty up to the busiest day", () => {
+    expect(contributionLevel(0, 20)).toBe(0);
+    expect(contributionLevel(1, 20)).toBe(1);
+    expect(contributionLevel(6, 20)).toBe(2);
+    expect(contributionLevel(20, 20)).toBe(4);
+    expect(contributionLevel(3, 0)).toBe(0);
+  });
   it("ranks ties by who reached the total first", () => {
     const late = player("late", [1, 1, 2], "2026-01-03");
     const early = player("early", [3, 1, 0], "2026-01-01");

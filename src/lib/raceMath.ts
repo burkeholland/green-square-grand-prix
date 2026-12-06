@@ -136,6 +136,14 @@ export function stableRankPlayers(players: Player[]): Player[] {
   });
 }
 
+// GitHub's contribution greens, from an empty day up to the busiest days.
+export const SQUARE_GREENS = ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"];
+
+export function contributionLevel(count: number, max: number): number {
+  if (count <= 0 || max <= 0) return 0;
+  return Math.min(4, Math.max(1, Math.ceil((4 * count) / max)));
+}
+
 export function cumulativeContributions(days: ContributionDay[]): number[] {
   let total = 0;
   return days.map((day) => {

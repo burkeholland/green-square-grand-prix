@@ -1,7 +1,8 @@
 import { Flag, LoaderCircle, Volume2, VolumeX } from "lucide-react";
 import { SceneryMotionButton } from "../components/SceneryMotion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { ContributionGrid } from "../components/ContributionGrid";
 import { Logo } from "../components/Logo";
 import { RaceCanvas } from "../components/RaceCanvas";
 import {
@@ -11,7 +12,7 @@ import {
   type RaceRequestError,
 } from "../lib/apiClient";
 import { playRaceTone } from "../lib/raceAudio";
-import { createRaceFrame } from "../lib/raceMath";
+import { createRaceFrame, formatCompactRange, formatNumber } from "../lib/raceMath";
 import type { RaceData, RaceQuery } from "../types";
 import { FinishPage } from "./FinishPage";
 
@@ -34,6 +35,7 @@ export function RacePage() {
   const [data, setData] = useState<RaceData | null>(routeState?.race ?? null);
   const [phase, setPhase] = useState<RacePhase>(routeState?.race ? "countdown" : "loading");
   const [countdown, setCountdown] = useState(3);
+  const [launching, setLaunching] = useState(false);
   const [progress, setProgress] = useState(0);
   const [runout, setRunout] = useState(0);
   const [soundOn, setSoundOn] = useState(true);
@@ -82,6 +84,8 @@ export function RacePage() {
       if (nextCount <= 0) {
         window.clearInterval(counts);
         if (soundOnRef.current) playRaceTone("go");
+        // the grids lie back and become the slope as the race starts
+        setLaunching(true);
         setPhase("racing");
       } else if (soundOnRef.current) {
         playRaceTone("countdown");
@@ -89,6 +93,12 @@ export function RacePage() {
     }, 1_000);
     return () => window.clearInterval(counts);
   }, [phase, data]);
+
+  useEffect(() => {
+    if (!launching) return;
+    const done = window.setTimeout(() => setLaunching(false), 900);
+    return () => window.clearTimeout(done);
+  }, [launching]);
 
   useEffect(() => {
     if (phase !== "racing") return;
@@ -251,9 +261,19 @@ export function RacePage() {
           </button>
         </div>
 
-        {phase === "countdown" && (
-          <div className="countdown" aria-live="assertive">
-            <strong key={countdown}>{countdown}</strong>
+        {(phase === "countdown" || (launching && phase === "racing")) && (
+          <div className={`countdown${launching ? " countdown--launch" : ""}`}>
+            <strong key={countdown} aria-live="assertive">{phase === "countdown" ? countdown : ""}</strong>
+            <div className="square-sheet" style={{ "--rows": data.players.length } as CSSProperties}>
+              <p className="square-sheet-caption">Green squares · {formatCompactRange(data.from, data.to)}</p>
+              {data.players.map((player) => (
+                <div className="square-row" key={player.login}>
+                  <span className="square-row-name" style={{ color: player.color }}>{player.login}</span>
+                  <ContributionGrid days={player.days} />
+                  <span className="square-row-total">{formatNumber(player.total)}</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
         {leadCallout && leadCallout === frame.leaderLogin && phase === "racing" && !flag && (
