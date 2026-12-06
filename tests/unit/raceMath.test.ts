@@ -97,6 +97,22 @@ describe("race math", () => {
     expect(previous.players[1].progress).toBe(1);
   });
 
+  it("eases speed across day boundaries instead of lurching", () => {
+    const counts = Array.from({ length: 40 }, (_, day) => (day % 3 === 0 ? 12 : 0));
+    const data = race([player("bursty", counts), player("steady", counts.map(() => 4))]);
+    const steps = 2000;
+    let last = createRaceFrame(data, 0).players.map((p) => p.progress);
+    let lastSpeed: number[] | null = null;
+    for (let tick = 1; tick <= steps; tick++) {
+      const now = createRaceFrame(data, tick / steps).players.map((p) => p.progress);
+      const speed = now.map((value, i) => (value - last[i]) * steps);
+      if (lastSpeed) speed.forEach((v, i) => expect(Math.abs(v - lastSpeed![i])).toBeLessThan(0.05));
+      speed.forEach((v) => expect(v).toBeGreaterThan(0.6));
+      lastSpeed = speed;
+      last = now;
+    }
+  });
+
   it("spreads one contribution smoothly through a replay with months of empty dates", () => {
     const data = race([player("solo", [...Array(90).fill(0), 1, ...Array(30).fill(0)])]);
     const mid = createRaceFrame(data, 0.5);

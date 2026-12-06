@@ -154,36 +154,92 @@ export function reachedTotalDate(days: ContributionDay[], total: number, fallbac
   return fallback;
 }
 
+type Course = ReturnType<typeof buildCourse>;
+
+function dayAt(splits: number[], target: number): number {
+  let low = 0;
+  let high = splits.length - 1;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (splits[mid] <= target) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+// Contributions earned at a point on the course. Within a day it is a straight line,
+// so speed jumps at every day boundary.
+function rawEarned(course: Course, data: RaceData, lane: number, target: number): number {
+  const { splits, distance, cumulative } = course;
+  const totals = cumulative[lane];
+  if (target <= 0) return 0;
+  if (target >= distance) return totals[totals.length - 1] ?? 0;
+  const day = dayAt(splits, target);
+  const start = splits[day - 1] ?? 0;
+  const split = splits[day] - start;
+  const previous = totals[Math.min(day - 1, totals.length - 1)] ?? 0;
+  const dayCount = data.players[lane].days[day]?.count ?? 0;
+  return previous + (split > 0 ? dayCount * (target - start) / split : 0);
+}
+
+const SMOOTH_WINDOW = 0.05;
+const SMOOTH_SAMPLES = 24;
+
+// A triangle-weighted average over a short stretch of course turns those day-boundary
+// jumps into gentle speed changes, so nobody lurches or stalls mid-race.
+function blurredEarned(course: Course, data: RaceData, lane: number, target: number): number {
+  const radius = course.distance * SMOOTH_WINDOW;
+  if (!(radius > 0)) return rawEarned(course, data, lane, target);
+  let sum = 0;
+  let weights = 0;
+  for (let k = -SMOOTH_SAMPLES; k <= SMOOTH_SAMPLES; k++) {
+    const weight = SMOOTH_SAMPLES + 1 - Math.abs(k);
+    sum += weight * rawEarned(course, data, lane, target + (radius * k) / SMOOTH_SAMPLES);
+    weights += weight;
+  }
+  return sum / weights;
+}
+
+const anchorCache = new WeakMap<Course, Array<[number, number]>>();
+
+// Pin the blurred curve to exactly 0 at the gate and the real total at the flag.
+// The correction is linear and only ever adds speed, so the curve stays monotonic.
+function smoothEarned(course: Course, data: RaceData, lane: number, target: number): number {
+  const { distance, cumulative } = course;
+  if (!(distance > 0)) return 0;
+  let anchors = anchorCache.get(course);
+  if (!anchors) {
+    anchors = data.players.map((_, i) => [blurredEarned(course, data, i, 0), blurredEarned(course, data, i, distance)]);
+    anchorCache.set(course, anchors);
+  }
+  const total = cumulative[lane][cumulative[lane].length - 1] ?? 0;
+  const [atStart, atEnd] = anchors[lane];
+  const x = Math.max(0, Math.min(distance, target)) / distance;
+  return blurredEarned(course, data, lane, target) - atStart * (1 - x) + (total - atEnd) * x;
+}
+
 export function createRaceFrame(data: RaceData, raceProgress: number): RaceFrame {
   let course = courseCache.get(data);
   if (!course) {
     course = buildCourse(data);
     courseCache.set(data, course);
   }
-  const { splits, distance, winningScore, cumulative } = course;
+  const { splits, distance, winningScore } = course;
   const clampedProgress = Math.max(0, Math.min(1, raceProgress));
   const target = distance * clampedProgress;
-  let dayIndex = 0;
-  let high = splits.length - 1;
-  while (dayIndex < high) {
-    const mid = Math.floor((dayIndex + high) / 2);
-    if (splits[mid] <= target) dayIndex = mid + 1;
-    else high = mid;
-  }
-  if (clampedProgress === 0) dayIndex = 0;
-  const start = splits[dayIndex - 1] ?? 0;
-  const split = splits[dayIndex] - start;
-  const dayFraction = split > 0 ? (target - start) / split : 0;
+  const dayIndex = clampedProgress === 0 ? 0 : dayAt(splits, target);
+  const step = distance * 0.001;
   const framePlayers = data.players.map((player, lane) => {
-    const totals = cumulative[lane];
-    const previous = totals[Math.min(dayIndex - 1, totals.length - 1)] ?? 0;
-    const dayCount = player.days[dayIndex]?.count ?? 0;
-    const earned = previous + dayCount * dayFraction;
+    const earned = rawEarned(course, data, lane, target);
+    const smoothed = smoothEarned(course, data, lane, target);
     // Gravity carries the whole field. Only actual contributions open a gap;
     // no live leader normalization, so a pass never pushes anyone backward.
     const glide = 0.68;
-    const progress = winningScore ? glide * clampedProgress + (1 - glide) * earned / winningScore : 0;
-    const earnedRate = split ? dayCount * distance / split : 0;
+    const progress = winningScore ? glide * clampedProgress + (1 - glide) * smoothed / winningScore : 0;
+    const ahead = smoothEarned(course, data, lane, Math.min(distance, target + step));
+    const behind = smoothEarned(course, data, lane, Math.max(0, target - step));
+    const span = Math.min(distance, target + step) - Math.max(0, target - step);
+    const earnedRate = span > 0 ? ((ahead - behind) * distance) / span : 0;
     const speed = winningScore ? glide + (1 - glide) * earnedRate / winningScore : 0;
     return { player, total: Math.floor(earned), progress, speed, rank: 0, lane };
   });

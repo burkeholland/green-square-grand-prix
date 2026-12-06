@@ -1169,20 +1169,28 @@ export function drawPaperRace(g, o) {
   const wLead = Math.max(...actual), Wvis = W / G.u.x, A = .5 * Wvis;
   // big gaps are squeezed so the whole field stays on screen; nobody ever slides backward
   // small gaps are stretched and kept at least a body length apart so the pack reads as a race
-  const gain = lerp(3, 1.5, e), minGap = Math.min(.07, .25 / Math.max(1, n - 1)) * Hs * smooth(p / .04);
+  const gain = lerp(1.25, 1, e), minGap = Math.min(.07, .25 / Math.max(1, n - 1)) * Hs * smooth(p / .04);
   const target = actual.map(w => wLead - A * Math.tanh(gain * (wLead - w) / A));
-  const order = actual.map((_, i) => i).sort((a, b) => (frame.players[a].rank - frame.players[b].rank) || (actual[b] - actual[a]) || a - b);
-  for (let k = 1; k < order.length; k++) target[order[k]] = Math.min(target[order[k]], target[order[k - 1]] - minGap);
-  const fresh = !st.off || st.off.length !== n;
+  // skiers gently push apart by about a body length; it's continuous, so a pass is a smooth slide, not a lurch
+  const soft = Math.max(1e-6, minGap * .6);
+  const push = actual.map((a, i) => actual.reduce((sum, b, j) => j === i ? sum : sum + .5 * minGap * Math.tanh((a - b) / soft), 0));
+  const pushLead = Math.max(...push);
+  push.forEach((r, i) => { target[i] += r - pushLead; });
+  const fresh = !st.off || st.off.length !== n || !st.prevA;
   if (fresh) st.off = target.map((w, i) => w - actual[i]);
-  const ease = 1 - Math.exp(-dtRaw * 3);
+  const ease = 1 - Math.exp(-dtRaw * 2);
   const disp = actual.map((w, i) => {
     st.off[i] = lerp(st.off[i], target[i] - w, ease);
     let d = w + st.off[i];
-    if (!fresh && st.prevD?.[i] !== undefined) d = Math.max(d, st.prevD[i]);
+    if (!fresh && st.prevD?.[i] !== undefined) {
+      // always keep at least half the skier's real pace, so the squeeze never freezes anyone
+      const floor = st.prevD[i] + .5 * Math.max(0, w - st.prevA[i]);
+      if (d < floor) { d = floor; st.off[i] = d - w; }
+    }
     return d;
   });
   st.prevD = disp.slice();
+  st.prevA = actual.slice();
   const spread = wLead - Math.min(...disp);
   let scroll = wLead - (lerp(.3, .5, smooth(p / .15)) * Wvis + spread / 2);
   if (st.scroll !== null) scroll = Math.max(scroll, st.scroll);
