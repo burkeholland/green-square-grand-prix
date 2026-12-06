@@ -9,6 +9,7 @@ import { useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Logo } from "../components/Logo";
 import { SkierArt } from "../components/SkierArt";
+import { SkierInput } from "../components/SkierInput";
 import { SceneryCanvas } from "../components/SceneryCanvas";
 import { SceneryMotionButton } from "../components/SceneryMotion";
 import {
@@ -213,16 +214,13 @@ export function LobbyPage() {
                     <label className="sr-only" htmlFor={`skier-${index}`}>
                       Skier {index + 1} GitHub username
                     </label>
-                    <input
+                    <SkierInput
                       id={`skier-${index}`}
                       value={skier}
-                      placeholder="github-username"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      onChange={(event) => updateSkier(index, event.target.value)}
-                      aria-invalid={Boolean(fieldErrors[index] || invalid)}
-                      aria-describedby={
+                      exclude={skiers.filter((_, other) => other !== index)}
+                      onChange={(value) => updateSkier(index, value)}
+                      invalid={Boolean(fieldErrors[index] || invalid)}
+                      describedBy={
                         fieldErrors[index] ? `skier-error-${index}` : undefined
                       }
                     />

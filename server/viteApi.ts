@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 import { handleCardRequest } from "./card.tsx";
 import { handleContributionsRequest } from "./contributions.ts";
+import { handleUserSearchRequest } from "./users.ts";
 
 async function sendResponse(response: ServerResponse, result: Response): Promise<void> {
   response.statusCode = result.status;
@@ -35,6 +36,8 @@ export function viteApi(token?: string): Plugin {
             );
           } else if (request.url.startsWith("/api/card")) {
             await sendResponse(response, await handleCardRequest(requestFor(request)));
+          } else if (request.url.startsWith("/api/users")) {
+            await sendResponse(response, await handleUserSearchRequest(requestFor(request), token));
           } else {
             next();
           }

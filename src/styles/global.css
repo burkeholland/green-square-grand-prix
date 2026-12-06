@@ -382,7 +382,67 @@
   }
 
   .skier-row-wrap {
+    position: relative;
     min-width: 0;
+  }
+
+  .skier-combo {
+    height: 100%;
+    min-width: 0;
+  }
+
+  .skier-suggestions {
+    position: absolute;
+    z-index: 30;
+    top: 52px;
+    left: 0;
+    right: 0;
+    min-width: 220px;
+    margin: 0;
+    padding: 5px;
+    list-style: none;
+    background: #fffdf8;
+    border: 1px solid #d9d4c4;
+    border-radius: 11px;
+    box-shadow: 0 2px 0 rgba(120, 104, 70, 0.08), 0 14px 30px rgba(28, 52, 60, 0.18);
+  }
+
+  .skier-suggestions li {
+    display: grid;
+    grid-template-columns: 26px minmax(0, auto) minmax(0, 1fr);
+    gap: 9px;
+    align-items: center;
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .skier-suggestions li.is-active {
+    background: #eaf2ea;
+  }
+
+  .skier-suggestions img {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #dfeaed;
+  }
+
+  .skier-suggestion-login {
+    overflow: hidden;
+    color: #22392f;
+    font-size: 13px;
+    font-weight: 750;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .skier-suggestion-name {
+    overflow: hidden;
+    color: #7b8579;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .skier-row {

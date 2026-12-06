@@ -11,6 +11,14 @@ async function finishRace(page: Page) {
 }
 
 test("lobby validates live setup and runs an explicit demo", async ({ page }) => {
+  await page.route("**/api/contributions?**", route =>
+    route.request().url().includes("demo=1")
+      ? route.continue()
+      : route.fulfill({ status: 503, json: { error: {
+        code: "GITHUB_TOKEN_MISSING",
+        message: "Live GitHub data is not configured. Try the demo race while setup is completed.",
+      } } }),
+  );
   await page.goto("/");
   await expect(
     page.getByRole("heading", {
@@ -30,6 +38,41 @@ test("lobby validates live setup and runs an explicit demo", async ({ page }) =>
   await page.getByRole("button", { name: "Try a demo race" }).click();
   await expect(page.getByTestId("race-canvas")).toBeVisible();
   await expect(page).toHaveURL(/demo=1/);
+});
+
+test("skier picker suggests GitHub users and fills the row from the keyboard", async ({ page }) => {
+  const searches: string[] = [];
+  await page.route("**/api/users?**", route => {
+    searches.push(new URL(route.request().url()).searchParams.get("q") ?? "");
+    return route.fulfill({ json: { users: [
+      { login: "octocat", name: "The Octocat", avatarUrl: "" },
+      { login: "octo-dev", name: "Octo Dev", avatarUrl: "" },
+      { login: "octomom", name: null, avatarUrl: "" },
+    ] } });
+  });
+  await page.goto("/");
+  await expect(page.getByLabel("Skier 2 GitHub username")).toHaveValue("octocat");
+  const input = page.getByLabel("Skier 4 GitHub username");
+  await input.fill("");
+  await input.pressSequentially("oct");
+  const options = page.getByRole("listbox", { name: "GitHub users" }).getByRole("option");
+  await expect(options).toHaveText(["octo-devOcto Dev", "octomom"]);
+  expect(searches.at(-1)).toBe("oct");
+  await input.press("ArrowDown");
+  await input.press("ArrowDown");
+  await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
+  await input.press("Enter");
+  await expect(input).toHaveValue("octomom");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(page.getByTestId("race-canvas")).toHaveCount(0);
+
+  await input.fill("oc");
+  await page.getByRole("option", { name: /octo-dev/ }).click();
+  await expect(input).toHaveValue("octo-dev");
+  await input.pressSequentially("x");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await input.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
 });
 
 test("a real-time race lasts 30 seconds and keeps the canvas on screen", async ({ page }) => {
