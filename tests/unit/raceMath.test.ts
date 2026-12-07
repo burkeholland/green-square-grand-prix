@@ -172,4 +172,18 @@ describe("race math", () => {
     expect(finish.players[1].progress).toBeGreaterThan(0.5);
     expect(finish.players.find((entry) => entry.player.login === "late-leader")?.rank).toBe(1);
   });
+
+  it("reports the widest gap of the whole race so the track can zoom once", () => {
+    const data = race([player("busy", [9, 9, 9]), player("quiet", [0, 0, 1])]);
+    const spread = (f: ReturnType<typeof createRaceFrame>) =>
+      Math.max(...f.players.map((p) => p.progress)) - Math.min(...f.players.map((p) => p.progress));
+    const max = createRaceFrame(data, 0).maxSpread ?? 0;
+    expect(max).toBeGreaterThan(0);
+    for (let tick = 0; tick <= 50; tick += 1) {
+      const frame = createRaceFrame(data, tick / 50);
+      expect(frame.maxSpread).toBe(max);
+      expect(spread(frame)).toBeLessThanOrEqual(max + 0.02);
+    }
+    expect(createRaceFrame(race([player("solo", [1, 2, 3])]), 0.5).maxSpread).toBe(0);
+  });
 });

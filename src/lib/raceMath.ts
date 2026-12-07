@@ -226,6 +226,36 @@ function smoothEarned(course: Course, data: RaceData, lane: number, target: numb
   return blurredEarned(course, data, lane, target) - atStart * (1 - x) + (total - atEnd) * x;
 }
 
+// Gravity carries the whole field. Only actual contributions open a gap;
+// no live leader normalization, so a pass never pushes anyone backward.
+const GLIDE = 0.68;
+
+function progressAt(course: Course, data: RaceData, lane: number, clampedProgress: number): number {
+  if (!course.winningScore) return 0;
+  const smoothed = smoothEarned(course, data, lane, course.distance * clampedProgress);
+  return GLIDE * clampedProgress + (1 - GLIDE) * smoothed / course.winningScore;
+}
+
+const spreadCache = new WeakMap<Course, number>();
+const SPREAD_SAMPLES = 160;
+
+// The widest gap between first and last place at any moment, so the camera can pick
+// one zoom for the whole race and every gap on screen stays true to the contributions.
+function maxSpreadOf(course: Course, data: RaceData): number {
+  let spread = spreadCache.get(course);
+  if (spread === undefined) {
+    spread = 0;
+    if (data.players.length > 1) {
+      for (let k = 1; k <= SPREAD_SAMPLES; k++) {
+        const at = data.players.map((_, lane) => progressAt(course, data, lane, k / SPREAD_SAMPLES));
+        spread = Math.max(spread, Math.max(...at) - Math.min(...at));
+      }
+    }
+    spreadCache.set(course, spread);
+  }
+  return spread;
+}
+
 export function createRaceFrame(data: RaceData, raceProgress: number): RaceFrame {
   let course = courseCache.get(data);
   if (!course) {
@@ -239,11 +269,8 @@ export function createRaceFrame(data: RaceData, raceProgress: number): RaceFrame
   const step = distance * 0.001;
   const framePlayers = data.players.map((player, lane) => {
     const earned = rawEarned(course, data, lane, target);
-    const smoothed = smoothEarned(course, data, lane, target);
-    // Gravity carries the whole field. Only actual contributions open a gap;
-    // no live leader normalization, so a pass never pushes anyone backward.
-    const glide = 0.68;
-    const progress = winningScore ? glide * clampedProgress + (1 - glide) * smoothed / winningScore : 0;
+    const glide = GLIDE;
+    const progress = progressAt(course, data, lane, clampedProgress);
     const ahead = smoothEarned(course, data, lane, Math.min(distance, target + step));
     const behind = smoothEarned(course, data, lane, Math.max(0, target - step));
     const span = Math.min(distance, target + step) - Math.max(0, target - step);
@@ -277,6 +304,7 @@ export function createRaceFrame(data: RaceData, raceProgress: number): RaceFrame
     dayIndex,
     raceProgress: clampedProgress,
     leaderLogin: sortedTotals[0]?.progress > 0 ? sortedTotals[0].player.login : null,
+    maxSpread: maxSpreadOf(course, data),
   };
 }
 

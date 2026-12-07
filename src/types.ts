@@ -38,6 +38,8 @@ export interface RaceFrame {
   dayIndex: number;
   raceProgress: number;
   leaderLogin: string | null;
+  /** Widest progress gap between first and last place at any moment of the race. */
+  maxSpread?: number;
 }
 
 export interface RaceQuery {

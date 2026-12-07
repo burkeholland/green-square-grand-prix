@@ -1224,7 +1224,7 @@ export function drawPaperSkier(g, o) {
 }
 // ---------- the race, driven by real contribution data ----------
 const states = new WeakMap();
-const START_W = .1, COURSE = 4.8, COAST = .31;
+const START_W = .1, COURSE = 4.8, COAST = .31, FIT = .55;
 const maxCounts = new WeakMap();
 const maxCount = player => {
   let m = maxCounts.get(player);
@@ -1291,32 +1291,13 @@ export function drawPaperRace(g, o) {
   const t = st.tAnim;
   HALF = Math.min(.11, CFG.half + .004 * Math.max(0, n - 4));
 
-  // world positions: progress maps onto the course; after the gun everyone glides over the line
-  const G = geom(W, Hs), L = COURSE * Hs, w0 = START_W * Hs, e = 1 - (1 - runout) ** 2;
-  const actual = frame.players.map(fp => w0 + L * (fp.progress + .9 * e * (1 - fp.progress)) + COAST * Hs * e);
-  const wLead = Math.max(...actual), Wvis = W / G.u.x, A = .5 * Wvis;
-  // big gaps are squeezed so the whole field stays on screen; nobody ever slides backward
-  // small gaps are stretched and kept at least a body length apart so the pack reads as a race
-  const gain = lerp(1.25, 1, e), minGap = Math.min(.07, .25 / Math.max(1, n - 1)) * Hs * smooth(p / .04);
-  const target = actual.map(w => wLead - A * Math.tanh(gain * (wLead - w) / A));
-  // skiers gently push apart by about a body length; it's continuous, so a pass is a smooth slide, not a lurch
-  const soft = Math.max(1e-6, minGap * .6);
-  const push = actual.map((a, i) => actual.reduce((sum, b, j) => j === i ? sum : sum + .5 * minGap * Math.tanh((a - b) / soft), 0));
-  const pushLead = Math.max(...push);
-  push.forEach((r, i) => { target[i] += r - pushLead; });
-  const fresh = !st.off || st.off.length !== n || !st.prevA;
-  if (fresh) st.off = target.map((w, i) => w - actual[i]);
-  const ease = 1 - Math.exp(-dtRaw * 2);
-  const disp = actual.map((w, i) => {
-    st.off[i] = lerp(st.off[i], target[i] - w, ease);
-    let d = w + st.off[i];
-    if (!fresh && st.prevD?.[i] !== undefined) {
-      // always keep at least half the skier's real pace, so the squeeze never freezes anyone
-      const floor = st.prevD[i] + .5 * Math.max(0, w - st.prevA[i]);
-      if (d < floor) { d = floor; st.off[i] = d - w; }
-    }
-    return d;
-  });
+  // world positions: progress maps onto the course; after the gun everyone glides over the line.
+  // One zoom for the whole race: the course is as long as it can be while the widest gap of the
+  // race still fits on screen, so every gap on screen stays true to the contribution gap.
+  const G = geom(W, Hs), Wvis = W / G.u.x, w0 = START_W * Hs, e = 1 - (1 - runout) ** 2;
+  const L = Math.min(COURSE * Hs, FIT * Wvis / Math.max(1e-6, frame.maxSpread ?? 0));
+  const disp = frame.players.map(fp => w0 + L * (fp.progress + .9 * e * (1 - fp.progress)) + COAST * Hs * e);
+  const wLead = Math.max(...disp);
   // as each calendar day passes, note each racer's level so busier days puff bigger steam
   const drops = [], di = frame.dayIndex ?? 0;
   if (st.day === undefined) st.day = p > 0 ? di : -1;
@@ -1333,7 +1314,6 @@ export function drawPaperRace(g, o) {
     st.day = di;
   }
   st.prevD = disp.slice();
-  st.prevA = actual.slice();
   const spread = wLead - Math.min(...disp);
   let scroll = wLead - (lerp(.3, .5, smooth(p / .15)) * Wvis + spread / 2);
   if (st.scroll !== null) scroll = Math.max(scroll, st.scroll);
@@ -1371,7 +1351,7 @@ export function drawPaperRace(g, o) {
   snowfall(g, W, H, t);
 
   return {
-    racers: race.out.map(r => ({ login: frame.players[r.i].player.login, x: r.x, y: r.y + oy, world: actual[r.i] / Hs, shown: disp[r.i] / Hs, rank: frame.players[r.i].rank })),
+    racers: race.out.map(r => ({ login: frame.players[r.i].player.login, x: r.x, y: r.y + oy, world: disp[r.i] / Hs, shown: disp[r.i] / Hs, rank: frame.players[r.i].rank })),
     layers: { sky: SPEED.sky * .35 * T, far: SPEED.far * T, mid: SPEED.mid * T, near: SPEED.near * T, course: scroll / Hs, bank: SPEED.bank * T },
     start: (w0 - scroll) * G.u.x,
     finish: (w0 + L - scroll) * G.u.x,
