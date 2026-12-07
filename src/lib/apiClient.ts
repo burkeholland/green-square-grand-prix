@@ -31,7 +31,7 @@ export function readRaceQuery(search: string): RaceQuery {
     .filter(Boolean);
   if (users.length < 1 || users.length > 10) {
     throw new RaceRequestError(
-      "This replay link needs between 1 and 10 skiers.",
+      "This replay link needs between 1 and 10 trains.",
       "INVALID_REPLAY",
     );
   }

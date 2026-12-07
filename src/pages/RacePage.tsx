@@ -84,7 +84,7 @@ export function RacePage() {
       if (nextCount <= 0) {
         window.clearInterval(counts);
         if (soundOnRef.current) playRaceTone("go");
-        // the grids lie back and become the slope as the race starts
+        // the grids lie back and become the railway as the race starts
         setLaunching(true);
         setPhase("racing");
       } else if (soundOnRef.current) {
@@ -192,7 +192,7 @@ export function RacePage() {
         <section className="race-error-card">
           <Flag aria-hidden="true" />
           <h1>No contributions in this window.</h1>
-          <p>Try a date range when at least one skier contributed.</p>
+          <p>Try a date range when at least one rider contributed.</p>
           <button className="primary-button" onClick={() => navigate("/", { state: { raceSetup: query } })}>Edit the lineup</button>
         </section>
       </main>
@@ -244,7 +244,7 @@ export function RacePage() {
         </div>
       </header>
 
-      <section className="race-stage" aria-label="Downhill ski course">
+      <section className="race-stage" aria-label="Christmas railway">
         <div className="race-month">
           <strong>{flag ? `${frame.leaderLogin} wins.` : raceDate.format(currentDate)}</strong>
         </div>

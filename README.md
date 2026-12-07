@@ -1,16 +1,16 @@
 # Green Square Grand Prix
 
 A browser-first social race for GitHub contributions. Add 1–10 public profiles,
-pick any date range, and watch a pack of woodland skiers race down a mountain.
-The finish can be replayed or exported as a social card and a
-vertical or square video.
+pick any date range, and watch a set of paper steam trains race through a
+Christmas night to the North Pole. The finish can be replayed or exported as a
+social card and a vertical or square video.
 
-The Alps start moving in the lobby. Three mountain cutouts slide past one another,
-with folded snowcaps, exposed card edges, and shadows. The far peaks pass faster
-than the near pines. Use **Pause scenery** to hold the set still; reduced-motion
-preferences start it paused. Every skier glides, even on
-quiet days. Contributions decide who pulls ahead; a pass never sends a skier
-backward. Empty dates are skipped and busy days get more time on screen.
+Each train lays its own track from your contribution graph: every day becomes a
+rail tie in that day's shade of green, and busier days puff bigger clouds of
+steam. Animal engineers in Santa hats drive. Use **Pause scenery** to hold the
+set still; reduced-motion preferences start it paused. Every train keeps rolling,
+even on quiet days. Contributions decide who pulls ahead; a pass never sends a
+train backward. Empty dates are skipped and busy days get more time on screen.
 
 ## Run locally
 

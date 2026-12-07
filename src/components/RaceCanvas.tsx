@@ -73,7 +73,7 @@ export function RaceCanvas({ frame, runout, onLeaderChange }: RaceCanvasProps) {
       ref={canvasRef}
       className="race-canvas"
       role="img"
-      aria-label={`Downhill standings: ${frame.players.map(({ player, total, rank }) => `${player.login}, place ${rank}, ${total} contributions`).join("; ")}`}
+      aria-label={`Race standings: ${frame.players.map(({ player, total, rank }) => `${player.login}, place ${rank}, ${total} contributions`).join("; ")}`}
       data-testid="race-canvas"
     />
   );

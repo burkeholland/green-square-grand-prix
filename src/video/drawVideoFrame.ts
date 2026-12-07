@@ -53,7 +53,7 @@ function drawIntro(
   context.fillStyle = "#6f7f6f";
   context.font = `650 ${Math.round(width * 0.031)}px ui-sans-serif, system-ui, sans-serif`;
   context.fillText(
-    `${data.players.length} ${data.players.length === 1 ? "skier" : "skiers"} · ${formatCompactRange(data.from, data.to)}`,
+    `${data.players.length} ${data.players.length === 1 ? "train" : "trains"} · ${formatCompactRange(data.from, data.to)}`,
     width / 2,
     cardY + cardHeight * 0.7,
   );

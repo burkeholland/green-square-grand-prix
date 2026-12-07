@@ -1,6 +1,7 @@
 // @ts-nocheck
-// The paper downhill. Ported from the approved handmade prototype: construction paper,
-// card, toothpicks and yarn. Far sheets slide fastest; the course and front bank slide slowest.
+// The paper Christmas railway. Construction paper, card, toothpicks and yarn at dusk.
+// Each racer is a little steam train; every day it lays one rail tie in that day's green.
+// Far sheets slide fastest; the track and front bank slide slowest.
 import type { RaceFrame } from "../types";
 import { SQUARE_GREENS, contributionLevel } from "../lib/raceMath";
 
@@ -141,21 +142,20 @@ function yOn(pts, x) {
 const C = {
   paper: '#fbf8f1', white: '#fdfbf6', coral: '#F97066', red: '#e0533f', mustard: '#f2b84b', blue: '#3f7fc9',
   navy: '#2c3a5e', kraft: '#c9955c', kraftD: '#a8743f', stick: '#e2c08c', water: '#5aa7dc', course: '#e6eef7', yarn: '#e8604f',
+  green: '#3f9a5c', gold: '#f2c14e', steel: '#5b6478', glow: '#ffd977',
 };
 const PINES = [['#2e7d55', '#43a06a'], ['#22695c', '#33897a'], ['#4f8f3c', '#6aac52']];
+const BULBS = [C.coral, C.gold, '#6cb6ff', '#8fdc5c', C.white];
 // speeds in screen-heights per second; far things move fastest on purpose
 const SPEED = { fg: .16, bank: .12, near: .27, mid: .41, far: .56, sky: .7 };
-const CFG = { theta: 12, top: .36, dc: .16, amp: [.055, .022], lam: [1.35, 3.1], half: .04, dBank: .37, S: .045, spread: .13, anchor: .5 };
-const RAMP = { P: 3.3, ph: 1.2, Lr: .07, hr: .02, Lf: .22, pk: .021 };
+const CFG = { theta: 12, top: .36, dc: .16, amp: [.055, .022], lam: [1.35, 3.1], half: .095, dBank: .37, S: .072, spread: .13, anchor: .5 };
 const CREEK = { P: 4.7, ph: 2.3 };
 
 // course half-width in screen heights; widened for big fields
 let HALF = CFG.half;
-// racers are dressed from the player list: animal by seat, jacket and skis in the player's color
+// each engine is painted in the player's color, with an animal engineer picked by seat
 const KINDS = ['fox', 'hare', 'bear', 'badger'];
 const FUR = { fox: '#e9772f', hare: '#d4bfa0', bear: '#8b5a3a', badger: '#ece8e0' };
-const SCARVES = [['#4c8fd6', '#eef3f8'], ['#f2a33a', '#fff3d6'], ['#7cc24a', '#e9f6dc'], ['#F97066', '#ffe1dc'], ['#f2b84b', '#fff6dc'], ['#8a6cc4', '#efe8fb']];
-const PANTS = ['#2c3a5e', '#33506e', '#25304a'];
 
 // ---------- mountain sheets ----------
 const LAYERS = {
@@ -391,8 +391,8 @@ function skySheet(W, H) {
   return cached(`sky-${W | 0}x${H | 0}`, () => {
     const res = Math.min(DPR, .75), c = makeCanvas(Math.ceil(W * res), Math.ceil(H * .62 * res)), g = c.getContext('2d');
     g.scale(res, res);
-    g.fillStyle = '#78bde6'; g.fillRect(0, 0, W, H); g.fillStyle = pat(g, 'paper'); g.fillRect(0, 0, W, H);
-    [[.17, '#8cc8ec'], [.27, '#a1d3f1'], [.37, '#b9def4'], [.47, '#cde8f7']].forEach(([y, col], i) => {
+    g.fillStyle = '#26305c'; g.fillRect(0, 0, W, H); g.fillStyle = pat(g, 'paper'); g.fillRect(0, 0, W, H);
+    [[.17, '#323d70'], [.27, '#4a5389'], [.37, '#7270a8'], [.47, '#b394bd']].forEach(([y, col], i) => {
       const base = [], n = 7;
       for (let k = 0; k <= n; k++) base.push({ x: k / n * W, y: H * (y + .012 * Math.sin(k * 1.9 + i * 2)) });
       base[n].y = base[0].y;
@@ -414,61 +414,110 @@ function cloudSprite(w, seed) {
     pts.push({ x: w * .48, y: -h * .08 }, { x: w * .3, y: 0 }, { x: -w * .3, y: 0 });
     const top = pts.filter(p => p.y < -h * .15 || Math.abs(p.x) > w * .4);
     const body = toPath(cutPts([...top, { x: w * .3, y: 0 }, { x: -w * .3, y: 0 }], { seg: w * .025, jag: w * .006, seed, closed: true }));
-    paper(g, body, '#ffffff', w * .02, 0);
-    g.save(); g.clip(body); g.fillStyle = '#dbe8f6';
+    paper(g, body, '#e9e3f3', w * .02, 0);
+    g.save(); g.clip(body); g.fillStyle = '#c4bcdf';
     g.fill(toPath(cutPts([{ x: -w, y: -h * .16 }, { x: w, y: -h * .2 }, { x: w, y: h }, { x: -w, y: h }], { seg: w * .03, jag: w * .008, seed: seed + 1, closed: true })));
     g.restore();
   });
 }
 
-function sunSprite(r) {
-  return sprite(`sun${r | 0}`, r * 3, r * 3, r * 1.5, r * 1.5, g => {
-    const rays = [];
-    for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, l = i % 2 ? r * .95 : (i % 4 ? r * 1.3 : r * 1.42); rays.push({ x: Math.cos(a) * l, y: Math.sin(a) * l }); }
-    paper(g, toPath(rays), '#f4b13c', r * .05, 0);
-    paper(g, ell(0, 0, r, r), '#fcd25e', r * .04, 0);
-    paper(g, toPath(cutPts(Array.from({ length: 10 }, (_, i) => ({ x: Math.cos(i / 10 * TAU) * r * .62, y: Math.sin(i / 10 * TAU) * r * .62 })), { seg: r * .2, jag: r * .05, seed: 3, closed: true })), '#ffe48c', r * .02, 0);
+function moonSprite(r) {
+  return sprite(`moon${r | 0}`, r * 4, r * 4, r * 2, r * 2, g => {
+    const gl = g.createRadialGradient(0, 0, r * .8, 0, 0, r * 2);
+    gl.addColorStop(0, 'rgba(255,244,214,.35)'); gl.addColorStop(1, 'rgba(255,244,214,0)');
+    g.fillStyle = gl; g.fillRect(-r * 2, -r * 2, r * 4, r * 4);
+    const disc = toPath(cutPts(Array.from({ length: 14 }, (_, i) => ({ x: Math.cos(i / 14 * TAU) * r, y: Math.sin(i / 14 * TAU) * r })), { seg: r * .12, jag: r * .03, seed: 8, closed: true }));
+    paper(g, disc, '#fbf1d2', r * .05, 0);
+    g.save(); g.clip(disc);
+    for (const [x, y, s] of [[-.35, -.2, .22], [.25, .3, .16], [.4, -.35, .1], [-.1, .45, .12]]) { g.fillStyle = '#efdfb4'; g.fill(ell(x * r, y * r, s * r, s * r * .9)); }
+    g.fillStyle = 'rgba(160,150,200,.18)'; g.fill(ell(r * .45, r * .1, r * .8, r * 1.1));
+    g.restore();
   });
 }
 
-function balloonSprite(s) {
-  return sprite(`balloon${s | 0}`, s, s * 1.7, s / 2, s * .5, g => {
-    const env = blob(p => { p.moveTo(0, s * .62); p.bezierCurveTo(-s * .2, s * .4, -s * .52, s * .1, -s * .5, -s * .1); p.bezierCurveTo(-s * .48, -s * .48, s * .48, -s * .48, s * .5, -s * .1); p.bezierCurveTo(s * .52, s * .1, s * .2, s * .4, 0, s * .62); p.closePath(); });
-    paper(g, env, C.coral, s * .04, 0);
-    g.save(); g.clip(env);
-    const cols = [C.mustard, C.white, C.blue];
-    for (let k = 0; k < 3; k++) { g.fillStyle = cols[k]; g.beginPath(); g.ellipse(0, s * .1, s * (.32 - k * .11), s * .7, 0, 0, TAU); g.fill(); }
-    g.fillStyle = pat(g, 'paper'); g.fill(env); g.restore();
-    g.strokeStyle = '#6b4b3a'; g.lineWidth = s * .012;
-    g.beginPath(); g.moveTo(-s * .12, s * .55); g.lineTo(-s * .08, s * .78); g.moveTo(s * .12, s * .55); g.lineTo(s * .08, s * .78); g.stroke();
-    paper(g, blob(p => p.rect(-s * .1, s * .78, s * .2, s * .13)), C.kraft, s * .02, 0);
+function starSprite(r) {
+  return sprite(`star${r | 0}`, r * 2.4, r * 2.4, r * 1.2, r * 1.2, g => {
+    const pts = [];
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i / 10 * TAU, l = i % 2 ? r * .45 : r; pts.push({ x: Math.cos(a) * l, y: Math.sin(a) * l }); }
+    paper(g, toPath(pts), C.gold, r * .08, 0);
+    paper(g, toPath(pts.map(p => ({ x: p.x * .45 - r * .05, y: p.y * .45 - r * .05 }))), '#ffe9a3', r * .03, 0);
+  });
+}
+
+// Santa's sleigh, pulled left by two paper reindeer
+function sleighSprite(s) {
+  return sprite(`sleigh${s | 0}`, s * 2.4, s * 1.1, s * 1.5, s * .8, g => {
+    g.strokeStyle = '#6b4b3a'; g.lineWidth = s * .02;
+    g.beginPath(); g.moveTo(s * .05, -s * .2); g.lineTo(-s * .55, -s * .28); g.moveTo(-s * .62, -s * .28); g.lineTo(-s * 1.05, -s * .3); g.stroke();
+    for (const [x, nose] of [[-1.15, 1], [-.7, 0]]) {
+      const X = x * s;
+      g.strokeStyle = '#7a5236'; g.lineWidth = s * .035; g.lineCap = 'round';
+      g.beginPath();
+      for (const dx of [-.12, -.04, .08, .15]) { g.moveTo(X + dx * s, -s * .2); g.lineTo(X + dx * s + (dx < 0 ? -.05 : .05) * s, -s * .06); }
+      g.stroke();
+      paper(g, ell(X, -s * .24, s * .2, s * .085, -.05), C.kraft, s * .02, 0);
+      paper(g, ell(X - s * .2, -s * .37, s * .075, s * .06, -.4), C.kraft, s * .02, 0);
+      g.strokeStyle = '#5a3d29'; g.lineWidth = s * .018;
+      g.beginPath(); g.moveTo(X - s * .18, -s * .42); g.lineTo(X - s * .12, -s * .55); g.lineTo(X - s * .06, -s * .58); g.moveTo(X - s * .14, -s * .5); g.lineTo(X - s * .22, -s * .56); g.stroke();
+      g.fillStyle = nose ? '#ff4a3d' : '#3b2a20'; g.beginPath(); g.arc(X - s * .28, -s * .36, s * (nose ? .03 : .018), 0, TAU); g.fill();
+    }
+    paper(g, ell(s * .62, -s * .42, s * .2, s * .18), '#9a6b45', s * .02, 0);
+    paper(g, ell(s * .3, -s * .42, s * .12, s * .13), C.red, s * .02, 0);
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(s * .25, -s * .5, s * .06, 0, TAU); g.fill();
+    paper(g, toPath([{ x: s * .2, y: -s * .56 }, { x: s * .38, y: -s * .58 }, { x: s * .32, y: -s * .74 }]), C.red, s * .01, 0);
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(s * .32, -s * .75, s * .03, 0, TAU); g.fill();
+    const body = blob(p => { p.moveTo(s * .02, -s * .34); p.quadraticCurveTo(-s * .12, -s * .36, -s * .1, -s * .22); p.quadraticCurveTo(-s * .02, -s * .12, s * .1, -s * .08); p.lineTo(s * .85, -s * .08); p.lineTo(s * .88, -s * .4); p.quadraticCurveTo(s * .6, -s * .28, s * .3, -s * .3); p.closePath(); });
+    paper(g, body, C.red, s * .03, 0);
+    g.save(); g.clip(body); g.fillStyle = C.gold; g.fillRect(0, -s * .15, s, s * .025); g.restore();
+    g.strokeStyle = C.gold; g.lineWidth = s * .03; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-s * .16, -s * .06); g.quadraticCurveTo(-s * .1, s * .01, s * .05, s * .01); g.lineTo(s * .9, s * .01);
+    g.moveTo(s * .2, -s * .08); g.lineTo(s * .2, s * .01); g.moveTo(s * .7, -s * .08); g.lineTo(s * .7, s * .01); g.stroke();
   });
 }
 
 function layerSky(g, W, H, t) {
   const sk = skySheet(W, H), off = (SPEED.sky * .35 * H * t) % W;
-  g.fillStyle = '#cde8f7'; g.fillRect(0, H * .5, W, H * .5);
+  g.fillStyle = '#b394bd'; g.fillRect(0, H * .5, W, H * .5);
   for (let x = -off; x < W; x += W) g.drawImage(sk.img, x, 0, W, sk.h);
-  // sun and clouds hang from threads above the stage
-  const hangs = (x, y) => { g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, y); g.stroke(); };
+  // moon, stars and clouds hang from threads above the stage
+  const hangs = (x, y) => { g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, y); g.stroke(); };
+  const sspan = W + H * .2;
+  for (let i = 0; i < 10; i++) {
+    const r = Math.round(H * (.007 + hash(i, 72) * .007)), y = H * (.025 + hash(i, 71) * .15);
+    const x = ((hash(i, 70) * sspan - SPEED.sky * .1 * H * t) % sspan + sspan) % sspan - H * .1, tw = 1 + .14 * Math.sin(t * 2.2 + i * 1.7);
+    hangs(x, y - r); g.save(); g.translate(x, y); g.rotate(Math.sin(t * .7 + i) * .15); g.scale(tw, tw); put(g, starSprite(r), 0, 0); g.restore();
+  }
   const sr = H * .05, sx = W * .8, sy = H * .11 + Math.sin(t * .6) * H * .003;
-  hangs(sx, sy - sr); g.save(); g.translate(sx, sy); g.rotate(t * .05); put(g, sunSprite(sr), 0, 0); g.restore();
+  hangs(sx, sy - sr); put(g, moonSprite(sr), sx, sy);
   const span = W + H * .6;
-  for (let i = 0; i < 6; i++) {
-    const w = H * (.11 + hash(i, 3) * .09), y = H * (.06 + hash(i, 4) * .14) + Math.sin(t * .8 + i) * H * .003;
+  for (let i = 0; i < 5; i++) {
+    const w = H * (.11 + hash(i, 3) * .09), y = H * (.08 + hash(i, 4) * .14) + Math.sin(t * .8 + i) * H * .003;
     const x = ((hash(i, 5) * span - SPEED.sky * H * t * (.5 + hash(i, 6) * .3)) % span + span) % span - H * .3;
     hangs(x, y - w * .45); put(g, cloudSprite(w, i % 4), x, y);
   }
-  const bs = H * .05, bx = ((W * .25 - H * .02 * t) % (W + bs * 2) + W + bs * 2) % (W + bs * 2) - bs, by = H * (.2 + .02 * Math.sin(t * .4));
-  put(g, balloonSprite(bs), bx, by);
+  const bs = H * .06, bw = W + bs * 4, bx = ((W * .25 - H * .03 * t) % bw + bw) % bw - bs * 1.5, by = H * (.2 + .02 * Math.sin(t * .4));
+  put(g, sleighSprite(bs), bx, by);
 }
 
+// falling paper snow, in front of everything; it freezes in place when motion is reduced
+function snowfall(g, W, H, t) {
+  const dots = new Path2D(), n = Math.round(clamp(W * H / 9000, 40, 160));
+  for (let i = 0; i < n; i++) {
+    const r = H * (.0018 + hash(i, 80) * .0026), sp = H * (.03 + hash(i, 81) * .04);
+    const y = ((hash(i, 82) * (H + 20) + t * sp) % (H + 20)) - 10;
+    const x = ((hash(i, 83) * W + Math.sin(t * .8 + i) * H * .012 - t * H * .01) % W + W) % W;
+    dots.moveTo(x + r, y); dots.arc(x, y, r, 0, TAU);
+  }
+  g.fillStyle = 'rgba(255,255,255,.82)'; g.fill(dots);
+}
 // ---------- paper props ----------
-function pineShape(g, h, pal, seed) {
+function pineShape(g, h, pal, seed, xmas = false) {
   const r = rng(seed), w = h * (.5 + r() * .12), tiers = 3 + (r() < .5 ? 1 : 0);
   paper(g, blob(p => p.rect(-h * .035, -h * .17, h * .07, h * .17)), '#8a5a3a', h * .02, 0);
+  let peak = 0;
   for (let i = 0; i < tiers; i++) {
     const k = i / tiers, yb = -h * (.12 + k * .66), top = yb - h * (.42 - k * .08), wd = w / 2 * (1 - k * .5);
+    peak = top;
     const pts = [{ x: 0, y: top }, { x: wd, y: yb }], n = Math.max(4, Math.round(wd * 2 / (h * .05)));
     for (let q = 1; q < n; q++) pts.push({ x: lerp(wd, -wd, q / n), y: yb + (q % 2 ? -h * .035 : h * .004) });
     pts.push({ x: -wd, y: yb });
@@ -480,9 +529,37 @@ function pineShape(g, h, pal, seed) {
     const cs = h * .1 * (1 - k * .25), hw = wd * cs / (yb - top);
     const cap = [{ x: 0, y: top - 1 }, { x: hw * 1.08, y: top + cs }, { x: hw * .45, y: top + cs * .72 }, { x: 0, y: top + cs * 1.05 }, { x: -hw * .4, y: top + cs * .68 }, { x: -hw * 1.08, y: top + cs * .95 }];
     paper(g, toPath(cutPts(cap, { seg: h * .02, jag: h * .008, seed: seed * 3 + i, closed: true })), C.white, h * .012, 0);
+    if (xmas) {
+      const nb = Math.max(2, Math.round(wd / (h * .07)));
+      for (let q = 0; q < nb; q++) {
+        const x = lerp(-wd * .75, wd * .75, nb > 1 ? q / (nb - 1) : .5), y = yb - h * (.03 + .025 * Math.sin(q * 2.1 + i));
+        g.fillStyle = BULBS[(q + i * 2 + seed) % BULBS.length]; g.beginPath(); g.arc(x, y, h * .022, 0, TAU); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(x - h * .007, y - h * .007, h * .007, 0, TAU); g.fill();
+      }
+    }
+  }
+  if (xmas) {
+    const pts = [], R = h * .07;
+    for (let q = 0; q < 10; q++) { const a = -Math.PI / 2 + q / 10 * TAU, l = q % 2 ? R * .45 : R; pts.push({ x: Math.cos(a) * l, y: peak + Math.sin(a) * l }); }
+    paper(g, toPath(pts), C.gold, h * .015, 0);
   }
 }
-const pineSprite = (h, v) => sprite(`pine${h | 0}-${v}`, h * .7, h * 1.05, h * .35, h, g => pineShape(g, h, PINES[v % 3], 300 + v * 17));
+const pineSprite = (h, v) => sprite(`pine${h | 0}-${v}`, h * .7, h * 1.1, h * .35, h * 1.05, g => pineShape(g, h, PINES[v % 3], 300 + v * 17, v % 2 === 0));
+
+// a wrapped present with a ribbon and bow
+function presentSprite(w, v) {
+  return sprite(`gift${w | 0}-${v}`, w * 1.1, w * 1.2, w * .55, w * .95, g => {
+    const box = [C.red, C.blue, C.gold, C.green, '#8a6cc4'][v % 5], rib = v % 5 === 2 ? C.red : v % 5 === 1 ? C.gold : C.white;
+    const h = w * (.6 + (v % 3) * .12), b = blob(p => p.rect(-w / 2, -h, w, h));
+    paper(g, b, box, w * .05, 0);
+    g.save(); g.clip(b); g.fillStyle = 'rgba(0,0,20,.14)'; g.fillRect(w * .15, -h, w, h); g.restore();
+    const lid = blob(p => p.rect(-w * .55, -h - w * .05, w * 1.1, w * .14));
+    paper(g, lid, box, w * .03, 0);
+    g.fillStyle = rib; g.fillRect(-w * .07, -h - w * .05, w * .14, h + w * .05); g.fillRect(-w * .55, -h + w * .02, w * 1.1, w * .06);
+    for (const s of [-1, 1]) paper(g, ell(s * w * .14, -h - w * .12, w * .14, w * .08, s * .5), rib, w * .02, 0);
+    g.fillStyle = rib; g.beginPath(); g.arc(0, -h - w * .08, w * .05, 0, TAU); g.fill();
+  });
+}
 
 function driftSprite(w, v) {
   return sprite(`drift${w | 0}-${v}`, w, w * .45, w / 2, w * .3, g => {
@@ -493,20 +570,6 @@ function driftSprite(w, v) {
     paper(g, d, C.white, w * .04, 0);
     g.save(); g.clip(d); g.fillStyle = 'rgba(140,170,215,.35)';
     g.fill(toPath(cutPts([{ x: -w * .1, y: -h }, { x: w * .6, y: -h }, { x: w * .6, y: w * .1 }, { x: w * .05, y: w * .1 }], { seg: w * .05, jag: w * .02, seed: 410 + v, closed: true })));
-    g.restore();
-  });
-}
-
-function rockSprite(w, v) {
-  return sprite(`rock${w | 0}-${v}`, w, w * .7, w / 2, w * .5, g => {
-    const r = rng(500 + v), pts = [];
-    for (let k = 0; k < 7; k++) { const a = Math.PI + k / 6 * Math.PI; pts.push({ x: Math.cos(a) * w * .5 * (.85 + r() * .2), y: Math.sin(a) * w * (.35 + r() * .15) }); }
-    pts.push({ x: w * .3, y: w * .06 }, { x: -w * .3, y: w * .06 });
-    const rk = toPath(cutPts(pts, { seg: w * .08, jag: w * .02, seed: 500 + v, closed: true }));
-    paper(g, rk, '#8d97ac', w * .04, 0);
-    g.save(); g.clip(rk);
-    g.fillStyle = '#a9b2c4'; g.fill(toPath([{ x: -w, y: -w }, { x: w * .05, y: -w }, { x: -w * .1, y: w }, { x: -w, y: w }]));
-    paper(g, toPath(cutPts([{ x: -w * .6, y: -w * .6 }, { x: w * .6, y: -w * .6 }, { x: w * .5, y: -w * .25 }, { x: w * .1, y: -w * .32 }, { x: -w * .2, y: -w * .2 }, { x: -w * .6, y: -w * .28 }], { seg: w * .05, jag: w * .03, seed: 520 + v, closed: true })), C.white, w * .02, 0);
     g.restore();
   });
 }
@@ -546,6 +609,13 @@ function critter(g, kind, col) {
 const CRITTERS = [['penguin', '#2c3a5e'], ['owl', '#b5834f'], ['bunny', '#fbf8f1'], ['bunny', '#d9c3a3']];
 const critterSprite = (h, v) => sprite(`crit${h | 0}-${v}`, h * .8, h * 1.45, h * .4, h * 1.4, g => { g.scale(h / 100, h / 100); critter(g, ...CRITTERS[v]); });
 
+// a soft halo behind a light bulb
+const glowSprite = (r, c) => sprite(`glow${r}-${c}`, r * 2, r * 2, r, r, g => {
+  const gl = g.createRadialGradient(0, 0, 0, 0, 0, r);
+  gl.addColorStop(0, BULBS[c] + '99'); gl.addColorStop(1, BULBS[c] + '00');
+  g.fillStyle = gl; g.fillRect(-r, -r, r * 2, r * 2);
+});
+
 function bannerSprite(w, h, label = 'FINISH', col = C.coral) {
   return sprite(`banner${label}${w | 0}`, w, h, w / 2, h / 2, g => {
     const b = toPath(cutPts([{ x: -w / 2, y: -h / 2 }, { x: w / 2, y: -h / 2 }, { x: w / 2, y: h / 2 }, { x: -w / 2, y: h / 2 }], { seg: h * .12, jag: h * .02, seed: 61, closed: true }));
@@ -561,94 +631,120 @@ function bannerSprite(w, h, label = 'FINISH', col = C.coral) {
   });
 }
 
-// ---------- paper skiers (100-unit box, feet at 0) ----------
-function ski(g, R, dx, dy, dark) {
-  const p = blob(p => {
-    p.moveTo(-50 + dx, -5 + dy); p.lineTo(46 + dx, -5 + dy);
-    p.quadraticCurveTo(58 + dx, -6 + dy, 64 + dx, -15 + dy); p.lineTo(67.5 + dx, -13 + dy);
-    p.quadraticCurveTo(62 + dx, 1 + dy, 46 + dx, dy); p.lineTo(-50 + dx, dy);
-    p.quadraticCurveTo(-54 + dx, -2.5 + dy, -50 + dx, -5 + dy);
-  });
-  g.fillStyle = dark ? '#c7a26b' : '#e6c690'; g.fill(p);
-  g.save(); g.clip(p); g.fillStyle = R.ski;
-  g.fillRect(18 + dx, -20 + dy, 7, 30); g.fillRect(30 + dx, -20 + dy, 3, 30); g.fillRect(-42 + dx, -20 + dy, 5, 30);
-  g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(-55 + dx, -5 + dy, 110, 1.2); g.restore();
-}
-
-// still parts are baked into two images (behind and in front of the scarf)
-const SK = { x: -80, y: -122, w: 160, h: 134 };
-function skierPart(R, i, front, res) {
-  return cached(`sk-${R.key}-${front ? 'f' : 'b'}-${res.toFixed(2)}`, () => {
-    const c = makeCanvas(Math.ceil(SK.w * res), Math.ceil(SK.h * res)), g = c.getContext('2d');
-    g.scale(res, res); g.translate(-SK.x, -SK.y);
-    (front ? skierFront : skierBack)(g, R, i);
+// ---------- paper trains (wheels on the rail at y 0, facing +x, origin at the engine's middle) ----------
+const TR = { x: -110, y: -92, w: 196, h: 98 };
+const GIFTS = [[C.red, C.gold], [C.blue, C.white], [C.gold, C.red], [C.green, C.white], ['#8a6cc4', C.gold], [C.coral, C.white]];
+function trainPart(R, res) {
+  return cached(`tr-${R.key}-${res.toFixed(2)}`, () => {
+    const c = makeCanvas(Math.ceil(TR.w * res), Math.ceil(TR.h * res)), g = c.getContext('2d');
+    g.scale(res, res); g.translate(-TR.x, -TR.y);
+    trainBody(g, R);
     return c;
   });
 }
-function drawSkier(g, R, t, i, res) {
-  const flap = t * 13 + i * 2;
-  if (R.kind === 'fox') {
-    const w = Math.sin(flap * .6) * 3;
-    felt(g, blob(p => { p.moveTo(-18, -46); p.bezierCurveTo(-36, -64 + w, -66, -54 + w, -70, -36 + w); p.bezierCurveTo(-54, -34 + w, -36, -32, -16, -38); p.closePath(); }), R.fur);
-    g.fillStyle = '#fbf4e8'; g.fill(blob(p => { p.moveTo(-58, -50 + w); p.quadraticCurveTo(-70, -48 + w, -70, -36 + w); p.quadraticCurveTo(-62, -36 + w, -55, -40 + w); p.closePath(); }));
-  }
-  g.drawImage(skierPart(R, i, false, res), SK.x, SK.y, SK.w, SK.h);
-  const sc = blob(p => { p.moveTo(4, -64); for (let k = 1; k <= 6; k++) p.lineTo(4 - k * 7, -64 - k * 1.2 + Math.sin(flap - k * .9) * k * .9); });
-  g.lineCap = 'round'; g.lineWidth = 7; g.strokeStyle = R.scarf[0]; g.stroke(sc);
-  g.save(); g.setLineDash([3.5, 3.5]); g.lineDashOffset = -t * 30; g.strokeStyle = R.scarf[1]; g.stroke(sc); g.restore();
-  g.drawImage(skierPart(R, i, true, res), SK.x, SK.y, SK.w, SK.h);
+const rect = (x, y, w, h, r = 0) => blob(p => r ? p.roundRect(x, y, w, h, r) : p.rect(x, y, w, h));
+function gift(g, x, y, w, h, [box, rib]) {
+  const b = rect(x, y - h, w, h, 1);
+  paper(g, b, box, 1.2, 0);
+  g.save(); g.clip(b); g.fillStyle = 'rgba(0,0,30,.14)'; g.fillRect(x + w * .62, y - h, w, h); g.restore();
+  g.fillStyle = rib; g.fillRect(x + w * .42, y - h, w * .16, h); g.fillRect(x, y - h * .62, w, h * .14);
+  for (const s of [-1, 1]) paper(g, ell(x + w / 2 + s * 3.2, y - h - 2.4, 3.6, 2.2, s * .5), rib, .6, 0);
 }
-function skierBack(g, R) {
-  ski(g, R, 6, -3.5, true);
-  const leg = (hx, hy, kx, ky, bx, by, col) => {
-    const p = blob(p => { p.moveTo(hx, hy); p.lineTo(kx, ky); p.lineTo(bx, by); });
-    g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 14;
-    g.strokeStyle = col; g.stroke(p); g.strokeStyle = pat(g, 'paper'); g.stroke(p);
-  };
-  leg(-12, -42, 9, -29, 3, -11, '#1f2a44');
-  g.fillStyle = '#262b3a'; g.beginPath(); g.roundRect(-4, -14, 18, 10, 4); g.fill();
-  leg(-6, -40, 17, -25, 11, -9, R.pants);
-  g.fillStyle = '#2e3446'; g.beginPath(); g.roundRect(3, -13, 19, 11, 4); g.fill();
-  ski(g, R, 0, 0, false);
-  felt(g, ell(-4, -50, 25, 19, -.28), R.jacket);
-  g.save(); g.clip(ell(-4, -50, 25, 19, -.28)); g.fillStyle = 'rgba(255,255,255,.18)'; g.fill(ell(-12, -60, 22, 10, -.28)); g.restore();
+function trainBody(g, R) {
+  const col = R.color, seat = R.seat || 0;
+  // flatcar full of presents, coupled behind the engine
+  g.fillStyle = C.navy; g.fillRect(-52, -13, 12, 4);
+  paper(g, rect(-102, -17, 54, 9, 1.5), C.navy, 1.2, 0);
+  paper(g, rect(-104, -21, 58, 5, 1), C.kraft, 1, 0);
+  const a = GIFTS[seat % 6], b = GIFTS[(seat + 2) % 6], c = GIFTS[(seat + 4) % 6];
+  gift(g, -100, -21, 20, 16, a);
+  gift(g, -77, -21, 24, 24, b);
+  gift(g, -96, -37, 12, 10, c);
+  // chassis
+  paper(g, rect(-46, -18, 104, 10, 2), C.navy, 1.4, 0);
+  // cowcatcher
+  paper(g, toPath([{ x: 54, y: -18 }, { x: 60, y: -18 }, { x: 75, y: -2 }, { x: 54, y: -2 }]), C.red, 1, 0);
+  g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 1.2; g.beginPath();
+  for (const x of [58, 63, 68]) { g.moveTo(x, -17); g.lineTo(x + 3, -3); }
+  g.stroke();
+  // boiler
+  const boiler = rect(-2, -46, 58, 30, 10);
+  paper(g, boiler, col, 1.6, 0);
+  g.save(); g.clip(boiler);
+  g.fillStyle = 'rgba(0,0,30,.2)'; g.fillRect(-2, -25, 60, 10);
+  g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(-2, -44, 60, 5);
+  g.fillStyle = C.gold; g.fillRect(14, -46, 3, 30); g.fillRect(33, -46, 3, 30);
+  g.restore();
+  paper(g, ell(56, -31, 5, 15), C.navy, 1, 0);
+  // wreath with a red bow on the boiler
+  g.strokeStyle = '#2f8a4c'; g.lineWidth = 3.4; g.beginPath(); g.arc(45, -31, 6.5, 0, TAU); g.stroke();
+  g.fillStyle = C.red; for (const [x, y] of [[41, -36], [49, -27], [43, -25]]) { g.beginPath(); g.arc(x, y, 1.2, 0, TAU); g.fill(); }
+  paper(g, toPath([{ x: 45, y: -24 }, { x: 40, y: -21 }, { x: 40, y: -27 }]), C.red, .5, 0);
+  paper(g, toPath([{ x: 45, y: -24 }, { x: 50, y: -21 }, { x: 50, y: -27 }]), C.red, .5, 0);
+  // dome, stack and lamp
+  paper(g, blob(p => { p.moveTo(14, -45); p.quadraticCurveTo(14, -54, 21, -54); p.quadraticCurveTo(28, -54, 28, -45); p.closePath(); }), C.gold, 1, 0);
+  paper(g, toPath([{ x: 37, y: -45 }, { x: 47, y: -45 }, { x: 51, y: -64 }, { x: 33, y: -64 }]), C.navy, 1.2, 0);
+  paper(g, rect(31, -70, 22, 6, 2), C.navy, 1, 0);
+  paper(g, toPath(cutPts([{ x: 31, y: -70 }, { x: 53, y: -70 }, { x: 52, y: -73 }, { x: 32, y: -73 }], { seg: 4, jag: .8, seed: 11, closed: true })), C.white, .6, 0);
+  const lg = g.createRadialGradient(60, -50, 0, 60, -50, 16);
+  lg.addColorStop(0, 'rgba(255,230,140,.75)'); lg.addColorStop(1, 'rgba(255,230,140,0)');
+  g.fillStyle = lg; g.fillRect(44, -66, 32, 32);
+  paper(g, rect(48, -54, 9, 8, 2), C.navy, .8, 0);
+  g.fillStyle = C.glow; g.beginPath(); g.arc(57, -50, 3, 0, TAU); g.fill();
+  // cab, with the engineer at the window
+  const cab = rect(-44, -70, 46, 56, 3);
+  paper(g, cab, col, 1.8, 0);
+  g.save(); g.clip(cab); g.fillStyle = 'rgba(0,0,30,.2)'; g.fillRect(-44, -24, 50, 12); g.fillStyle = C.gold; g.fillRect(-44, -27, 50, 2.5); g.restore();
+  const win = rect(-34, -63, 26, 23, 4);
+  g.fillStyle = '#ffd36b'; g.fill(win);
+  g.save(); g.clip(win); engineer(g, R, -20, -46); g.restore();
+  g.strokeStyle = C.navy; g.lineWidth = 2.4; g.stroke(win);
+  g.fillStyle = C.navy; g.fillRect(-22, -63, 2, 23);
+  paper(g, rect(-50, -78, 58, 9, 3), C.navy, 1.4, 0);
+  paper(g, toPath(cutPts([{ x: -51, y: -78 }, { x: 9, y: -78 }, { x: 7, y: -82 }, { x: -49, y: -82 }], { seg: 5, jag: 1.2, seed: 7, closed: true })), C.white, .8, 0);
 }
-function skierFront(g, R) {
-  g.strokeStyle = '#b98a55'; g.lineWidth = 2.6; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(27, -38); g.lineTo(-38, -6); g.stroke();
-  const arm = blob(p => { p.moveTo(10, -58); p.lineTo(26, -39); });
-  g.lineWidth = 10; g.strokeStyle = R.jacket; g.stroke(arm); g.strokeStyle = pat(g, 'paper'); g.stroke(arm);
-  g.fillStyle = '#2e3446'; g.fill(ell(27, -38, 5.5, 5));
-  felt(g, ell(10, -62, 12, 6, -.2), R.scarf[0]);
-  const hx = 18, hy = -80;
-  if (R.kind === 'hare') {
-    for (const [x, rot, s] of [[8, -.55, .92], [20, -.32, 1]]) { felt(g, ell(x - 6, hy - 22, 6 * s, 20 * s, rot), R.fur); g.fillStyle = '#f1b3b5'; g.fill(ell(x - 6, hy - 22, 3 * s, 14 * s, rot)); }
-  } else if (R.kind === 'fox') {
-    for (const [x, d] of [[6, -1], [26, 1]]) {
-      felt(g, blob(p => { p.moveTo(x - 8, hy - 10); p.lineTo(x + d * 2, hy - 32); p.lineTo(x + 9, hy - 9); p.closePath(); }), R.fur);
-      g.fillStyle = '#3a2a24'; g.fill(blob(p => { p.moveTo(x - 3, hy - 22); p.lineTo(x + d * 2, hy - 32); p.lineTo(x + 5, hy - 21); p.closePath(); }));
-    }
-  } else if (R.kind === 'bear') {
-    for (const x of [3, 28]) { felt(g, ell(x, hy - 17, 8, 8), R.fur); g.fillStyle = '#d6aa80'; g.fill(ell(x, hy - 17, 4, 4)); }
-  } else {
-    for (const x of [4, 28]) felt(g, ell(x, hy - 15, 6, 5), '#8d8f98');
-  }
-  const head = ell(hx, hy, 22, 20);
-  felt(g, head, R.fur);
-  if (R.kind === 'badger') { g.save(); g.clip(head); g.fillStyle = '#2a2b33'; for (const x of [8, 30]) g.fill(ell(x, hy - 4, 6, 24, x < 20 ? .25 : -.1)); g.restore(); }
-  g.fillStyle = R.kind === 'fox' ? '#fbf4e8' : R.kind === 'bear' ? '#d9b28a' : R.kind === 'hare' ? '#f8efe2' : '#f6f3ee';
-  g.fill(ell(hx + 13, hy + 7, R.kind === 'fox' ? 13 : 10, 8));
-  g.fillStyle = R.kind === 'hare' ? '#e88a95' : '#23202a';
-  g.beginPath(); g.ellipse(hx + 22, hy + 4, 3.6, 2.6, 0, 0, TAU); g.fill();
-  g.fillStyle = 'rgba(244,120,120,.35)'; g.beginPath(); g.arc(hx + 4, hy + 8, 4, 0, TAU); g.fill();
-  // hole-punch eyes
-  g.fillStyle = '#1b1c26'; for (const [x, y, r] of [[hx + 2, hy - 2, 3.6], [hx + 14, hy - 3, 3.2]]) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
-  g.strokeStyle = '#2b3042'; g.lineWidth = 3; g.beginPath(); g.moveTo(hx - 19, hy - 9); g.quadraticCurveTo(hx - 4, hy - 17, hx + 6, hy - 16); g.stroke();
-  g.fillStyle = R.ski; g.beginPath(); g.roundRect(hx - 3, hy - 21, 23, 10, 5); g.fill();
-  g.fillStyle = '#7fc3ee'; g.beginPath(); g.roundRect(hx - 1, hy - 19.5, 19, 7, 3.5); g.fill();
-  g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(hx + 1, hy - 18.5, 6, 1.4);
+// a little animal engineer in a Santa hat
+function engineer(g, R, hx, hy) {
+  const fur = R.fur;
+  if (R.kind === 'hare') for (const x of [-4, 4]) { felt(g, ell(hx + x, hy - 11, 2.6, 7, x * .06), fur); }
+  else if (R.kind === 'fox') for (const x of [-6, 6]) felt(g, toPath([{ x: hx + x - 3, y: hy - 5 }, { x: hx + x * 1.2, y: hy - 13 }, { x: hx + x + 3, y: hy - 5 }]), fur);
+  else for (const x of [-7, 7]) felt(g, ell(hx + x, hy - 6, 3.2, 3.2), R.kind === 'badger' ? '#8d8f98' : fur);
+  const head = ell(hx, hy, 8.5, 8);
+  felt(g, head, fur);
+  if (R.kind === 'badger') { g.save(); g.clip(head); g.fillStyle = '#2a2b33'; for (const x of [-4, 4]) g.fill(ell(hx + x, hy - 1, 2.4, 9)); g.restore(); }
+  g.fillStyle = R.kind === 'fox' ? '#fbf4e8' : R.kind === 'bear' ? '#d9b28a' : '#f6f0e6';
+  g.fill(ell(hx + 5, hy + 3, 5, 3.4));
+  g.fillStyle = R.kind === 'hare' ? '#e88a95' : '#23202a'; g.beginPath(); g.arc(hx + 9, hy + 2, 1.5, 0, TAU); g.fill();
+  g.fillStyle = '#1b1c26'; for (const x of [hx + 1, hx + 6]) { g.beginPath(); g.arc(x, hy - 1, 1.3, 0, TAU); g.fill(); }
+  g.fillStyle = 'rgba(244,120,120,.4)'; g.beginPath(); g.arc(hx - 1, hy + 3.5, 1.8, 0, TAU); g.fill();
+  paper(g, toPath([{ x: hx - 9, y: hy - 5 }, { x: hx + 8, y: hy - 6 }, { x: hx - 7, y: hy - 18 }]), C.red, .8, 0);
+  paper(g, rect(hx - 10, hy - 7.5, 19, 4, 2), C.white, .5, 0);
+  g.fillStyle = C.white; g.beginPath(); g.arc(hx - 8, hy - 17, 2.4, 0, TAU); g.fill();
 }
-
+function wheel(g, x, y, r, a) {
+  g.fillStyle = 'rgba(20,20,40,.25)'; g.beginPath(); g.arc(x + .8, y + 1, r, 0, TAU); g.fill();
+  g.fillStyle = C.red; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  g.fillStyle = '#b8402f'; g.beginPath(); g.arc(x, y, r * .72, 0, TAU); g.fill();
+  g.strokeStyle = C.red; g.lineWidth = Math.max(1, r * .16); g.beginPath();
+  for (let k = 0; k < 6; k++) { const q = a + k * TAU / 6; g.moveTo(x, y); g.lineTo(x + Math.cos(q) * r * .72, y + Math.sin(q) * r * .72); }
+  g.stroke();
+  g.fillStyle = C.gold; g.beginPath(); g.arc(x, y, r * .26, 0, TAU); g.fill();
+}
+function drawTrain(g, R, spin, res) {
+  g.drawImage(trainPart(R, res), TR.x, TR.y, TR.w, TR.h);
+  for (const x of [-92, -58]) wheel(g, x, -6, 6, spin * 11 / 6);
+  wheel(g, 48, -6, 6, spin * 11 / 6);
+  for (const x of [-27, -2, 23]) wheel(g, x, -11, 11, spin);
+  const pin = x => ({ x: x + Math.cos(spin) * 6, y: -11 + Math.sin(spin) * 6 });
+  const A = pin(-27), B = pin(23);
+  g.strokeStyle = C.gold; g.lineWidth = 3; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.moveTo(B.x, B.y); g.lineTo(40, -18); g.stroke();
+  g.fillStyle = C.navy; for (const p of [A, pin(-2), B]) { g.beginPath(); g.arc(p.x, p.y, 1.6, 0, TAU); g.fill(); }
+}
+const trainLook = (seat, color) => {
+  const kind = KINDS[seat % 4];
+  return { key: `${kind}-${color}-${seat % 6}`, kind, fur: FUR[kind], color, seat };
+};
 // ---------- slope geometry ----------
 // s runs down the slope, d runs across it toward the viewer, w = s + scroll is world position
 function geom(W, H) {
@@ -667,12 +763,11 @@ function* along(scroll, step, sMin, sMax, phase = 0) {
 }
 const band = (G, d1, d2) => toPath([G.pt(G.sMin - G.H, d1), G.pt(G.sMax + G.H, d1), G.pt(G.sMax + G.H, d2), G.pt(G.sMin - G.H, d2)]);
 
-function air(w, H) {
-  const P = RAMP.P * H, x = ((w - RAMP.ph * H) % P + P) % P, Lr = RAMP.Lr * H, Lf = RAMP.Lf * H, hr = RAMP.hr * H, pk = RAMP.pk * H;
-  if (x < Lr) return { h: hr * x / Lr, sl: hr / Lr, ramp: 1 };
-  if (x < Lr + Lf) { const f = (x - Lr) / Lf; return { h: hr * (1 - f) + 4 * pk * f * (1 - f), sl: (-hr + 4 * pk * (1 - 2 * f)) / Lf, fly: 1 }; }
-  return { h: 0, sl: 0 };
-}
+// trains stay on the rails
+const GROUND = { h: 0, sl: 0 };
+const air = () => GROUND;
+const laneOf = (G, w, laneD) => G.cD(w) + laneD * G.half * .78;
+const gaugeOf = (H, n) => Math.min(H * .008, H * HALF * 1.33 / Math.max(1, n - 1) * .45);
 const nearCreek = (w, H, m) => { const P = CREEK.P * H, x = ((w - CREEK.ph * H) % P + P) % P; return Math.min(x, P - x) < m * H; };
 // ---------- the race plane ----------
 // one state per canvas, so the live race and a video export never share spray or tracks
@@ -681,7 +776,7 @@ const FONT = (wt, px) => `${wt} ${px}px ui-rounded, "Segoe UI Variable Display",
 
 function racerPos(G, R, scroll) {
   const w = R.w;
-  return { s: w - scroll, w, d: G.cD(w) + R.laneD * G.half * .78, k: G.cK(w), a: air(w, G.H) };
+  return { s: w - scroll, w, d: laneOf(G, w, R.laneD), k: G.cK(w), a: air() };
 }
 
 function tagSize(g, name, n, H) {
@@ -718,7 +813,7 @@ function layerRace(g, W, H, t, dt, race) {
   const sheet = toPath([...topEdge, pt(last.s, G.dBank + H * .3), pt(first.s, G.dBank + H * .3)]);
   g.save(); g.translate(H * .003, H * .006); g.fillStyle = 'rgba(30,34,66,.22)'; g.fill(sheet); g.restore();
   const s0 = pt(0, 0), s1 = pt(0, G.dBank);
-  gr = g.createLinearGradient(s0.x, s0.y, s1.x, s1.y); gr.addColorStop(0, '#fdfbf4'); gr.addColorStop(1, '#d6e4f3');
+  gr = g.createLinearGradient(s0.x, s0.y, s1.x, s1.y); gr.addColorStop(0, '#f8f6fb'); gr.addColorStop(1, '#cdd3ea');
   g.fillStyle = gr; g.fill(sheet); scrollTex(sheet, 'paper');
   g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5; g.stroke(line(topEdge));
 
@@ -742,13 +837,11 @@ function layerRace(g, W, H, t, dt, race) {
     }
   }
 
-  // the groomed course: a ribbon of paler paper laid on the slope
+  // the rail bed: a ribbon of paler paper laid on the snow
   const back = smp.map(q => pt(q.s, q.b)), front = smp.map(q => pt(q.s, q.f));
   const course = toPath([...back, ...front.slice().reverse()]);
   g.save(); g.translate(H * .002, H * .004); g.fillStyle = 'rgba(30,34,66,.16)'; g.fill(course); g.restore();
-  g.fillStyle = C.course; g.fill(course); scrollTex(course, 'paper');
-  g.strokeStyle = 'rgba(150,178,214,.45)'; g.lineWidth = Math.max(1, H * .0011);
-  for (const f of [-.6, -.3, 0, .3, .6]) g.stroke(line(smp.map(q => pt(q.s, q.c + f * half))));
+  g.fillStyle = '#ecebf3'; g.fill(course); scrollTex(course, 'paper');
   g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 1.5; g.stroke(line(back));
   g.strokeStyle = 'rgba(110,140,190,.45)'; g.lineWidth = 1.2; g.stroke(line(front));
 
@@ -777,58 +870,50 @@ function layerRace(g, W, H, t, dt, race) {
     }
   }
 
-  // each skier leaves one paper square per day: their contribution graph, laid in the snow
+  // every lane is a little railway; each train lays one tie per day, colored like that day's square
+  const lanes = race.lanes, gauge = gaugeOf(H, lanes.length), tieS = H * .0034, tieD = gauge * .95;
   const sqs = state.squares ||= [];
   for (const dr of race.drops || []) {
     const R = race.racers[dr.i]; if (!R) continue;
-    const k = sqs.length + dr.i * 31;
-    sqs.push({ w: dr.w, d: cD(dr.w) + R.laneD * half * .78 + (hash(k, 51) - .5) * H * .003, lv: dr.lv, r: (hash(k, 52) - .5) * .5 });
+    sqs.push({ w: dr.w, laneD: R.laneD, lv: dr.lv });
+  }
+  if (race.deco && !state.deco) {
+    // the quiet scenes get a made-up year of ties so the track reads before anyone races
+    state.deco = 1;
+    for (let l = 0; l < lanes.length; l++) for (let k = -200; k < 900; k++) {
+      const h = hash(k, 90 + l), lv = h < .3 ? 0 : h < .55 ? 1 : h < .78 ? 2 : h < .93 ? 3 : 4;
+      sqs.push({ w: k * H * .021 + l * H * .006, laneD: lanes[l], lv });
+    }
   }
   state.squares = sqs.filter(q => q.w - scroll > G.sMin - H * .02);
-  const sqA = H * .0043, ink = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()], shade = new Path2D();
+  const bed = new Path2D();
+  for (const L of lanes) {
+    const a = smp.map(q => pt(q.s, q.c + L * half * .78 - gauge * 1.25)), b = smp.map(q => pt(q.s, q.c + L * half * .78 + gauge * 1.25));
+    a.forEach((p, j) => j ? bed.lineTo(p.x, p.y) : bed.moveTo(p.x, p.y));
+    for (let j = b.length - 1; j >= 0; j--) bed.lineTo(b[j].x, b[j].y);
+    bed.closePath();
+  }
+  g.fillStyle = 'rgba(120,112,150,.16)'; g.fill(bed);
+  const ink = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()], shade = new Path2D();
   for (const q of state.squares) {
     const s = q.w - scroll; if (s > G.sMax + H * .02) continue;
-    const c = Math.cos(q.r) * sqA, sn = Math.sin(q.r) * sqA;
-    const pts = [[-c + sn, -sn - c], [c + sn, sn - c], [c - sn, sn + c], [-c - sn, -sn + c]].map(([x, y]) => pt(s + x, q.d + y));
+    const d = cD(q.w) + q.laneD * half * .78;
+    const pts = [[-tieS, -tieD], [tieS, -tieD], [tieS, tieD], [-tieS, tieD]].map(([x, y]) => pt(s + x, d + y));
     pts.forEach((p, j) => j ? ink[q.lv].lineTo(p.x, p.y) : ink[q.lv].moveTo(p.x, p.y)); ink[q.lv].closePath();
-    if (q.lv) { pts.forEach((p, j) => j ? shade.lineTo(p.x + sqA * .25, p.y + sqA * .45) : shade.moveTo(p.x + sqA * .25, p.y + sqA * .45)); shade.closePath(); }
+    pts.forEach((p, j) => j ? shade.lineTo(p.x + tieS * .3, p.y + tieS * .45) : shade.moveTo(p.x + tieS * .3, p.y + tieS * .45)); shade.closePath();
   }
-  g.fillStyle = 'rgba(30,34,66,.2)'; g.fill(shade);
-  g.globalAlpha = .55; g.fillStyle = SQUARE_GREENS[0]; g.fill(ink[0]); g.globalAlpha = 1;
+  g.fillStyle = 'rgba(30,34,66,.22)'; g.fill(shade);
+  g.fillStyle = '#d9d7e2'; g.fill(ink[0]);
   for (let lv = 1; lv < 5; lv++) { g.fillStyle = SQUARE_GREENS[lv]; g.fill(ink[lv]); }
-
-  // pencil ski tracks
-  if (dt > 0) race.racers.forEach((R, i) => {
-    const p = racerPos(G, R, scroll), hs = state.hist[i] ||= [], last = hs[hs.length - 1];
-    if (!last || Math.abs(p.w - last.w) > H * .002) hs.push({ w: p.w, d: p.d, air: p.a.h > .5 });
-  });
-  g.strokeStyle = 'rgba(110,130,170,.38)'; g.lineWidth = Math.max(.8, H * .001);
-  const tr = new Path2D();
-  state.hist.forEach(hs => {
-    while (hs.length && hs[0].w - scroll < G.sMin) hs.shift();
-    for (const off of [-H * .0024, H * .0024]) {
-      let pen = false;
-      for (const h of hs) { if (h.air) { pen = false; continue; } const p = pt(h.w - scroll, h.d + off); pen ? tr.lineTo(p.x, p.y) : tr.moveTo(p.x, p.y); pen = true; }
-    }
-  });
-  g.stroke(tr);
-
-  // cardboard kicker ramps
-  const hr = RAMP.hr * H, up = p => ({ x: p.x, y: p.y - hr });
-  for (const [, s] of along(scroll, RAMP.P * H, G.sMin - H * .1, G.sMax, RAMP.ph * H)) {
-    const s2 = s + RAMP.Lr * H, w0 = s + scroll, w2 = s2 + scroll;
-    const B0 = pt(s, cD(w0) - half * .8), F0 = pt(s, cD(w0) + half * .8), B2 = pt(s2, cD(w2) - half * .8), F2 = pt(s2, cD(w2) + half * .8);
-    g.fillStyle = 'rgba(30,34,66,.16)'; g.fill(toPath([B2, F2, { x: F2.x + H * .03, y: F2.y + H * .004 }, { x: B2.x + H * .03, y: B2.y + H * .004 }]));
-    const side = toPath([F0, F2, up(F2)]);
-    paper(g, side, C.kraft, H * .002, 0);
-    g.save(); g.clip(side); g.strokeStyle = 'rgba(110,70,35,.4)'; g.lineWidth = 1;
-    for (let f = .15; f < 1; f += .14) { const a = { x: lerp(F0.x, F2.x, f), y: lerp(F0.y, F2.y, f) }; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(a.x, a.y - hr); g.stroke(); }
-    g.restore();
-    paper(g, toPath([B0, up(B2), up(F2), F0]), C.white, H * .002, 0);
-    g.strokeStyle = C.coral; g.lineWidth = Math.max(2, H * .003); g.lineCap = 'round';
-    g.beginPath(); g.moveTo(up(B2).x, up(B2).y); g.lineTo(up(F2).x, up(F2).y); g.stroke();
+  const rails = new Path2D(), shine = new Path2D();
+  for (const L of lanes) for (const side of [-1, 1]) {
+    smp.forEach((q, j) => { const p = pt(q.s, q.c + L * half * .78 + side * gauge * .62); j ? rails.lineTo(p.x, p.y) : rails.moveTo(p.x, p.y); });
+    smp.forEach((q, j) => { const p = pt(q.s, q.c + L * half * .78 + side * gauge * .62); j ? shine.lineTo(p.x, p.y - H * .0008) : shine.moveTo(p.x, p.y - H * .0008); });
   }
-
+  g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(30,34,66,.25)'; g.lineWidth = Math.max(1.4, H * .0024); g.save(); g.translate(0, H * .001); g.stroke(rails); g.restore();
+  g.strokeStyle = C.steel; g.lineWidth = Math.max(1.2, H * .0019); g.stroke(rails);
+  g.strokeStyle = 'rgba(220,226,240,.85)'; g.lineWidth = Math.max(.6, H * .0007); g.stroke(shine);
   // scenery placed on a fixed world grid so it scrolls with the snow
   const back3 = [], front3 = [], spot = (side, w, c, m) => {
     const lo = side ? c + half + m : H * .025, hi = side ? G.dBank - H * .02 : c - half - m;
@@ -849,7 +934,7 @@ function layerRace(g, W, H, t, dt, race) {
       if (hash(i, 30 + side) < .25) continue;
       const rg = spot(side, w, cD(w), H * .012); if (!rg) continue;
       const rock = hash(i, 33 + side) < .3, wd = Math.round(H * (.022 + .01 * Math.floor(hash(i, 34 + side) * 3))), v = Math.floor(hash(i, 35 + side) * 4);
-      (side ? front3 : back3).push({ d: lerp(rg[0], rg[1], hash(i, 36 + side)), s, spr: rock ? rockSprite(wd, v) : driftSprite(wd, v), sh: 0 });
+      (side ? front3 : back3).push({ d: lerp(rg[0], rg[1], hash(i, 36 + side)), s, spr: rock ? presentSprite(Math.round(wd * .7), (((v + i) % 5) + 5) % 5) : driftSprite(wd, v), sh: 0 });
     }
   }
   for (const [i, s] of along(scroll, H * .85, G.sMin, G.sMax + H * .1, H * .4)) {
@@ -871,7 +956,7 @@ function layerRace(g, W, H, t, dt, race) {
   };
   drawItems(back3);
 
-  // toothpick fences with yarn rope and paper bunting
+  // toothpick fences strung with twinkling Christmas lights
   const fence = (dOf, off, rails) => {
     const posts = [], ph = H * .022, sw = Math.max(1.5, H * .0022);
     for (const q of smp) if (q.i % 4 === 0 && !nearCreek(q.w, H, .045)) posts.push({ i: q.i, p: pt(q.s, dOf(q) + off) });
@@ -880,23 +965,26 @@ function layerRace(g, W, H, t, dt, race) {
     g.beginPath(); for (const { p } of posts) { g.moveTo(p.x + 1.5, p.y + 1); g.lineTo(p.x + ph * .25, p.y + ph * .08); } g.stroke();
     g.strokeStyle = C.stick; g.lineWidth = sw;
     g.beginPath(); for (const { p } of posts) { g.moveTo(p.x, p.y); g.lineTo(p.x, p.y - ph); } g.stroke();
-    g.strokeStyle = C.yarn; g.lineWidth = Math.max(1, H * .0014);
-    const flags = [[], [], []];
+    g.strokeStyle = '#3d3a55'; g.lineWidth = Math.max(1, H * .0012);
+    const bulbs = BULBS.map(() => []), glow = [];
     g.beginPath();
     for (let k = 1; k < posts.length; k++) {
       const a = posts[k - 1], b = posts[k]; if (b.i - a.i > 4) continue;
       const mx = (a.p.x + b.p.x) / 2, my = (a.p.y + b.p.y) / 2 - ph * .8 + ph * .35;
       g.moveTo(a.p.x, a.p.y - ph * .9); g.quadraticCurveTo(mx, my + ph * .2, b.p.x, b.p.y - ph * .9);
-      if (hash(a.i, 20) < .3) for (let f = 1; f < 5; f++) {
-        const tt = f / 5, x = lerp(a.p.x, b.p.x, tt), y = lerp(a.p.y, b.p.y, tt) - ph * .9 + 4 * tt * (1 - tt) * ph * .3, fw = ph * .2;
-        flags[f % 3].push(x - fw, y, x + fw, y, x, y + ph * .35);
+      for (let f = 1; f < 5; f++) {
+        const tt = f / 5, x = lerp(a.p.x, b.p.x, tt), y = lerp(a.p.y, b.p.y, tt) - ph * .9 + 4 * tt * (1 - tt) * ph * .3 + ph * .12;
+        const c = (((a.i / 4 + f) % BULBS.length) + BULBS.length) % BULBS.length, on = Math.sin(t * 2.4 + a.i * .9 + f * 2.1) > -.4;
+        bulbs[c].push(x, y); if (on) glow.push(x, y, c);
       }
     }
     g.stroke();
-    [C.coral, C.mustard, C.blue].forEach((col, k) => {
-      const fp = new Path2D(), v = flags[k];
-      for (let z = 0; z < v.length; z += 6) { fp.moveTo(v[z], v[z + 1]); fp.lineTo(v[z + 2], v[z + 3]); fp.lineTo(v[z + 4], v[z + 5]); fp.closePath(); }
-      g.fillStyle = col; g.fill(fp);
+    const br = Math.max(1.4, H * .0022);
+    for (let z = 0; z < glow.length; z += 3) put(g, glowSprite(Math.round(br * 4), glow[z + 2]), glow[z], glow[z + 1]);
+    bulbs.forEach((v, k) => {
+      const bp = new Path2D();
+      for (let z = 0; z < v.length; z += 2) { bp.moveTo(v[z] + br, v[z + 1] + br * .4); bp.ellipse(v[z], v[z + 1] + br * .4, br * .8, br * 1.15, 0, 0, TAU); }
+      g.fillStyle = BULBS[k]; g.fill(bp);
     });
     for (const cr of creeks) {
       const s0 = cr.s - H * .036, s1 = cr.s + H * .036, at = s => ({ b: eB(s + scroll), f: eF(s + scroll) });
@@ -917,69 +1005,55 @@ function layerRace(g, W, H, t, dt, race) {
     for (const p of [pA, pB]) {
       g.fillStyle = 'rgba(40,60,110,.18)'; g.beginPath(); g.ellipse(p.x + H * .004, p.y, H * .008, H * .002, 0, 0, TAU); g.fill();
       g.strokeStyle = 'rgba(30,34,66,.2)'; g.lineWidth = Math.max(3, H * .0055); g.beginPath(); g.moveTo(p.x + 2, p.y); g.lineTo(p.x + 2, p.y - ph + 2); g.stroke();
-      g.strokeStyle = C.stick; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x, p.y - ph); g.stroke();
-      g.fillStyle = col; g.beginPath(); g.arc(p.x, p.y - ph, H * .0045, 0, TAU); g.fill();
+      // candy-cane poles
+      const cane = new Path2D(), hr = H * .009, dir = p === pA ? -1 : 1;
+      cane.moveTo(p.x, p.y); cane.lineTo(p.x, p.y - ph); cane.arc(p.x + dir * hr, p.y - ph, hr, Math.PI * (dir > 0 ? 1 : 0), Math.PI * (dir > 0 ? 2 : 1), dir < 0);
+      g.lineWidth = Math.max(3, H * .0055); g.strokeStyle = C.white; g.stroke(cane);
+      g.save(); g.setLineDash([H * .006, H * .006]); g.strokeStyle = C.red; g.stroke(cane); g.restore();
     }
     g.save(); g.translate(mid.x, mid.y); g.rotate(th + Math.sin(t * 1.4) * .012); put(g, bannerSprite(Math.round(bw), Math.round(bh), label, col), 0, 0); g.restore();
     const bbw = bw * Math.cos(th) + bh * Math.sin(th), bbh = bh * Math.cos(th) + bw * Math.sin(th);
     return { x: mid.x, y: mid.y, w: bbw, h: bbh };
   };
-  const banner = arch(sFin, wFin, 'FINISH', C.coral), startArch = arch(sStart, wStart, 'START', C.blue);
+  const banner = arch(sFin, wFin, 'NORTH POLE', C.red), startArch = arch(sStart, wStart, 'ALL ABOARD', C.green);
   const avoid = [banner, startArch].filter(Boolean);
 
-  // gates and racers, sorted back to front
-  const actors = [];
-  for (let q = 1; q < smp.length; q++) {
-    const A = smp[q - 1], B = smp[q];
-    if ((A.k > 0) === (B.k > 0)) continue;
-    const isMax = A.k > 0, w = B.w;
-    actors.push({ d: cD(w) + (isMax ? -.72 : .72) * half, gate: { s: B.s, col: isMax ? C.red : C.blue } });
-  }
+  // trains, sorted back to front
   const rs = race.racers.map((R, i) => ({ i, R, ...racerPos(G, R, scroll) }));
-  for (const r of rs) actors.push({ d: r.d, racer: r });
-  actors.sort((a, b) => a.d - b.d);
-  const sc = H * CFG.S / 100, res = clamp(sc * DPR * 1.6, .4, 2);
-  for (const a of actors) {
-    if (a.gate) {
-      const { s, col } = a.gate, ph = H * .04, p1 = pt(s, a.d), p2 = pt(s + H * .022, a.d);
-      g.fillStyle = 'rgba(40,60,110,.18)'; g.beginPath(); g.ellipse((p1.x + p2.x) / 2 + H * .006, p1.y, H * .016, H * .003, 0, 0, TAU); g.fill();
-      const panel = toPath([{ x: p1.x, y: p1.y - ph }, { x: p2.x, y: p2.y - ph }, { x: p2.x, y: p2.y - ph * .5 }, { x: p1.x, y: p1.y - ph * .5 }]);
-      g.strokeStyle = col; g.lineWidth = Math.max(1.5, H * .0024); g.lineCap = 'round';
-      g.beginPath(); g.moveTo(p1.x, p1.y); g.lineTo(p1.x, p1.y - ph); g.moveTo(p2.x, p2.y); g.lineTo(p2.x, p2.y - ph); g.stroke();
-      paper(g, panel, col, H * .002, 0);
-      g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc((p1.x + p2.x) / 2, (p1.y + p2.y) / 2 - ph * .75, H * .0045, 0, TAU); g.fill();
-      continue;
-    }
-    const r = a.racer, p = pt(r.s, r.d), lift = r.a.h, k = r.k;
-    const sh = H * .022 * (1 - clamp(lift / (H * .05), 0, .6));
-    g.fillStyle = 'rgba(40,60,110,.2)'; g.beginPath(); g.ellipse(p.x + H * .004, p.y + H * .001, sh, sh * .2, Math.atan2(G.u.y, G.u.x), 0, TAU); g.fill();
-    const ang = Math.atan2(G.u.y + G.n.y * k - r.a.sl, G.u.x + G.n.x * k);
-    g.save(); g.translate(p.x, p.y - lift); g.rotate(ang + (r.a.fly ? -.06 : 0)); g.scale(sc, sc);
-    drawSkier(g, r.R, t, r.i, res);
+  rs.sort((a, b) => a.d - b.d);
+  const sc = H * CFG.S / 100, res = clamp(sc * DPR * 1.6, .4, 2), th = Math.atan2(G.u.y, G.u.x);
+  const steam = state.steam ||= [], acc = state.acc ||= [];
+  for (const r of rs) {
+    const p = pt(r.s, r.d), k = r.k;
+    g.fillStyle = 'rgba(40,40,90,.2)'; g.beginPath(); g.ellipse(p.x - 14 * sc * G.u.x, p.y + H * .001, 92 * sc, 7 * sc, th, 0, TAU); g.fill();
+    const ang = Math.atan2(G.u.y + G.n.y * k, G.u.x + G.n.x * k);
+    g.save(); g.translate(p.x, p.y); g.rotate(ang); g.scale(sc, sc);
+    drawTrain(g, r.R, r.w / (11 * sc), res);
     g.restore();
-    // snow spray, scaled by how fast this racer is really going
+    // steam from the stack: a steady chuff, more when it's moving fast
     if (dt > 0) {
-      const landed = state.wasAir[r.i] && !r.a.fly; state.wasAir[r.i] = r.a.fly ? 1 : 0;
-      const go = Math.min(1, r.R.speedK);
-      const nSp = r.a.fly || go < .05 ? 0 : ((14 + Math.abs(k) * 90) * dt + (landed ? 16 : 0)) * go;
-      for (let z = 0; z < nSp; z++) {
-        if (z >= nSp - 1 && Math.random() > nSp % 1) break;
-        state.parts.push({ w: r.w - H * .02, d: r.d + (Math.random() - .5) * H * .006, h: 0, vw: r.R.speedK * SPEED.fg * H * (.25 + Math.random() * .35), vd: (Math.random() - .5) * H * .03 - Math.sign(k) * H * .03, vh: H * (.03 + Math.random() * .06), r: H * (.0016 + Math.random() * .0022), life: 1 });
-      }
+      acc[r.i] = (acc[r.i] || 0) + (1.2 + 5 * Math.min(1.2, r.R.speedK)) * dt;
+      while (acc[r.i] >= 1) { acc[r.i]--; steam.push({ w: r.w + 42 * sc, d: r.d, h: 72 * sc, age: 0, k: .8 + Math.random() * .4, vw: -H * (.01 + Math.random() * .02) }); }
     }
   }
-  if (state.parts.length > 500) state.parts.splice(0, state.parts.length - 500);
-  const dots = new Path2D(), dsh = new Path2D();
-  state.parts = state.parts.filter(q => {
-    q.w += q.vw * dt; q.d += q.vd * dt; q.vh -= H * .4 * dt; q.h = Math.max(0, q.h + q.vh * dt); q.life -= dt * 1.8;
-    if (q.life <= 0) return false;
-    const p = pt(q.w - scroll, q.d), rr = q.r * q.life;
-    dots.moveTo(p.x + rr, p.y - q.h); dots.arc(p.x, p.y - q.h, rr, 0, TAU);
-    dsh.moveTo(p.x + rr + 1, p.y - q.h + 1.2); dsh.arc(p.x + 1, p.y - q.h + 1.2, rr, 0, TAU);
+  // busier days blow bigger puffs
+  if (dt > 0) for (const dr of race.drops || []) {
+    const R = race.racers[dr.i]; if (!R || !dr.lv) continue;
+    for (let z = 0; z < dr.lv; z++) steam.push({ w: R.w + 42 * sc, d: laneOf(G, R.w, R.laneD), h: 72 * sc, age: 0, k: .7 + dr.lv * .22 + Math.random() * .2, vw: -H * (.01 + Math.random() * .03) });
+  }
+  if (steam.length > 420) steam.splice(0, steam.length - 420);
+  const puffs = [new Path2D(), new Path2D(), new Path2D()], psh = new Path2D();
+  state.steam = steam.filter(q => {
+    q.age += dt / 1.7; if (q.age >= 1) return false;
+    q.w += q.vw * dt; q.h += H * .045 * dt * (1 - q.age * .6);
+    const p = pt(q.w - scroll, q.d), rr = H * lerp(.0035, .012, Math.sqrt(q.age)) * q.k, y = p.y - q.h, b = q.age < .45 ? 0 : q.age < .75 ? 1 : 2;
+    puffs[b].moveTo(p.x + rr, y); puffs[b].arc(p.x, y, rr, 0, TAU);
+    psh.moveTo(p.x + rr + rr * .25, y + rr * .3); psh.arc(p.x + rr * .25, y + rr * .3, rr, 0, TAU);
     return true;
   });
-  g.fillStyle = 'rgba(70,100,160,.28)'; g.fill(dsh); g.fillStyle = '#ffffff'; g.fill(dots);
-
+  g.fillStyle = 'rgba(70,70,120,.14)'; g.fill(psh);
+  [1, .7, .38].forEach((al, b) => { g.globalAlpha = al; g.fillStyle = '#f7f3ec'; g.fill(puffs[b]); });
+  g.globalAlpha = 1;
   // front fence, finish banner, front scenery
   fence(q => q.f, H * .014);
   drawItems(front3);
@@ -1054,11 +1128,12 @@ function lighting(g, W, H) {
   const L = cached(`light-${W | 0}x${H | 0}`, () => {
     const c = makeCanvas(Math.ceil(W / 2), Math.ceil(H / 2)), o = c.getContext('2d');
     o.scale(.5, .5);
-    const lg = o.createRadialGradient(W * .8, H * .08, 0, W * .8, H * .08, W * .9);
-    lg.addColorStop(0, 'rgba(255,226,170,.16)'); lg.addColorStop(1, 'rgba(255,226,170,0)');
+    o.fillStyle = 'rgba(30,30,90,.1)'; o.fillRect(0, 0, W, H);
+    const lg = o.createRadialGradient(W * .8, H * .11, 0, W * .8, H * .11, W * .7);
+    lg.addColorStop(0, 'rgba(255,240,200,.14)'); lg.addColorStop(1, 'rgba(255,240,200,0)');
     o.fillStyle = lg; o.fillRect(0, 0, W, H);
     const vg = o.createRadialGradient(W / 2, H * .5, Math.min(W, H) * .4, W / 2, H * .5, Math.max(W, H) * .85);
-    vg.addColorStop(0, 'rgba(60,50,90,0)'); vg.addColorStop(1, 'rgba(60,50,90,.28)');
+    vg.addColorStop(0, 'rgba(20,20,60,0)'); vg.addColorStop(1, 'rgba(20,20,60,.32)');
     o.fillStyle = vg; o.fillRect(0, 0, W, H);
     return c;
   });
@@ -1104,7 +1179,7 @@ export function drawPaperBackdrop(g, o) {
     scroll = w0 - .45 * Wvis + drift * Hs * st.clock;
     st.T += dt * drift / SPEED.fg;
   }
-  const race = { scroll, camVel: 0, wStart: w0, wFin: at === 'finish' ? wFin : Infinity, racers: [], out: [] };
+  const race = { scroll, camVel: 0, wStart: w0, wFin: at === 'finish' ? wFin : Infinity, racers: [], out: [], lanes: [-.85, -.28, .28, .85], deco: true };
   layerSky(g, W, H, st.T);
   g.save(); g.translate(0, oy);
   layerMountain('far', g, W, Hs, st.T);
@@ -1114,30 +1189,36 @@ export function drawPaperBackdrop(g, o) {
   layerBank(g, W, Hs, st.T);
   g.restore();
   lighting(g, W, H);
+  snowfall(g, W, H, st.tAnim);
   const T = st.T;
   return { sky: SPEED.sky * .35 * T, far: SPEED.far * T, mid: SPEED.mid * T, near: SPEED.near * T, course: scroll / Hs, bank: SPEED.bank * T };
 }
 
-// one racer, standing still, for the podium and the lobby
+// one train on a short stretch of track, for the podium and the lobby
 export function drawPaperSkierAt(g, x, y, size, color, seat = 0, timeMs = 0) {
   const m = g.getTransform();
   DPR = Math.hypot(m.a, m.b) || 1;
-  const kind = KINDS[seat % 4], scarf = SCARVES[seat % SCARVES.length];
-  const R = { key: `${kind}-${color}-${scarf[0]}`, kind, fur: FUR[kind], jacket: color, ski: color, pants: PANTS[seat % PANTS.length], scarf };
-  const sc = size / 172;
-  g.save(); g.translate(x + 4 * sc, y); g.scale(sc, sc);
-  g.fillStyle = 'rgba(40,60,110,.18)'; g.beginPath(); g.ellipse(4, 4, 70, 7, 0, 0, TAU); g.fill();
-  drawSkier(g, R, timeMs / 1000, seat, clamp(sc * DPR, .4, 3));
+  const sc = size / 172, t = timeMs / 1000;
+  g.save(); g.translate(x + 15 * sc, y); g.scale(sc, sc);
+  g.fillStyle = 'rgba(40,40,90,.2)'; g.beginPath(); g.ellipse(-12, 3, 98, 6, 0, 0, TAU); g.fill();
+  g.fillStyle = '#6b4a35'; for (let k = -110; k <= 80; k += 14) g.fillRect(k, 0, 8, 4);
+  g.fillStyle = C.steel; g.fillRect(-114, -1, 196, 2.6);
+  drawTrain(g, trainLook(seat, color), t * 2, clamp(sc * DPR, .4, 3));
+  for (let k = 0; k < 4; k++) {
+    const a = (t * .6 + k / 4) % 1;
+    g.globalAlpha = 1 - a; g.fillStyle = '#f7f3ec';
+    g.beginPath(); g.arc(42 - a * 30, -78 - a * 40, 4 + a * 10, 0, TAU); g.fill();
+  }
+  g.globalAlpha = 1;
   g.restore();
 }
 export function drawPaperSkier(g, o) {
   const { width: W, height: H, color, seat = 0, timeMs = 0 } = o;
   g.clearRect(0, 0, W, H);
   if (!(W > 4 && H > 4)) return;
-  const sc = Math.min(W / 172, H / 142);
-  drawPaperSkierAt(g, W / 2, H - 12 * sc, 172 * sc, color, seat, timeMs);
+  const sc = Math.min(W / 190, H / 140);
+  drawPaperSkierAt(g, W / 2, H - 8 * sc, 172 * sc, color, seat, timeMs);
 }
-
 // ---------- the race, driven by real contribution data ----------
 const states = new WeakMap();
 const START_W = .1, COURSE = 4.8, COAST = .31;
@@ -1188,7 +1269,7 @@ export function drawPaperRace(g, o) {
   st.time = timeMs; st.p = p; st.runout = runout;
   st.tAnim += dt;
   const t = st.tAnim;
-  HALF = Math.min(.07, CFG.half + .004 * Math.max(0, n - 4));
+  HALF = Math.min(.11, CFG.half + .004 * Math.max(0, n - 4));
 
   // world positions: progress maps onto the course; after the gun everyone glides over the line
   const G = geom(W, Hs), L = COURSE * Hs, w0 = START_W * Hs, e = 1 - (1 - runout) ** 2;
@@ -1244,20 +1325,17 @@ export function drawPaperRace(g, o) {
 
   const showAll = !(compact && n > 4);
   const racers = frame.players.map((fp, i) => {
-    const seat = fp.lane ?? i, kind = KINDS[seat % 4], scarf = SCARVES[seat % SCARVES.length];
-    const lane0 = n > 1 ? lerp(-.85, .85, i / (n - 1)) : 0, wob = n > 1 ? .45 / (n - 1) : .2;
+    const seat = fp.lane ?? i, lane0 = n > 1 ? lerp(-.85, .85, i / (n - 1)) : 0;
     const w = disp[i];
     if (dtRaw > 0 && st.prevW[i] !== undefined) { const v = (w - st.prevW[i]) / dtRaw; st.vel[i] = lerp(st.vel[i] ?? v, v, .12); }
     st.prevW[i] = w;
     return {
-      key: `${kind}-${fp.player.color}-${scarf[0]}`, kind, fur: FUR[kind], jacket: fp.player.color, ski: fp.player.color,
-      pants: PANTS[seat % PANTS.length], scarf, name: fp.player.login, n: formatCount(fp.total),
-      lead: p > 0 && fp.rank === 1, tag: showAll || fp.rank <= 3, w,
-      laneD: clamp(lane0 + wob * Math.sin(t * .5 + i * 2.3), -.92, .92),
+      ...trainLook(seat, fp.player.color), name: fp.player.login, n: formatCount(fp.total),
+      lead: p > 0 && fp.rank === 1, tag: showAll || fp.rank <= 3, w, laneD: lane0,
       speedK: clamp((st.vel[i] ?? 0) / (SPEED.fg * Hs), 0, 1.6),
     };
   });
-  const race = { scroll, camVel, wStart: w0, wFin: w0 + L, racers, drops, out: [] };
+  const race = { scroll, camVel, wStart: w0, wFin: w0 + L, racers, drops, out: [], lanes: racers.map(r => r.laneD) };
 
   layerSky(g, W, H, T);
   g.save(); g.translate(0, oy);
@@ -1269,6 +1347,7 @@ export function drawPaperRace(g, o) {
   state.tags?.();
   g.restore();
   lighting(g, W, H);
+  snowfall(g, W, H, t);
 
   return {
     racers: race.out.map(r => ({ login: frame.players[r.i].player.login, x: r.x, y: r.y + oy, world: actual[r.i] / Hs, shown: disp[r.i] / Hs, rank: frame.players[r.i].rank })),

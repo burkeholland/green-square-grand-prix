@@ -82,11 +82,11 @@ export function LobbyPage() {
     const duplicate = normalized.find((skier, index) => normalized.indexOf(skier) !== index);
     if (duplicate) {
       skiers.forEach((skier, index) => {
-        if (skier.trim().toLowerCase() === duplicate) errors[index] = "Each skier must be unique.";
+        if (skier.trim().toLowerCase() === duplicate) errors[index] = "Each username must be unique.";
       });
     }
     if (cleanSkiers.length < 1 || cleanSkiers.length > 10) {
-      setFormError("Add between 1 and 10 GitHub skiers.");
+      setFormError("Add between 1 and 10 trains.");
     }
     let dateError: string | null = null;
     try {
@@ -174,7 +174,7 @@ export function LobbyPage() {
             <span>green squares.</span>
           </h1>
           <p>
-            Every GitHub contribution pushes your skier downhill.
+            Every GitHub contribution lays track for your train.
           </p>
           <SkierArt className="lobby-racer" color="#e6534f" bib={1} />
         </div>
@@ -187,7 +187,7 @@ export function LobbyPage() {
           }}
           noValidate
         >
-          <h2>Who’s skiing?</h2>
+          <h2>Who’s on board?</h2>
 
           <div className="skier-grid">
             {skiers.map((skier, index) => {
@@ -212,7 +212,7 @@ export function LobbyPage() {
                       />
                     </span>
                     <label className="sr-only" htmlFor={`skier-${index}`}>
-                      Skier {index + 1} GitHub username
+                      Train {index + 1} GitHub username
                     </label>
                     <SkierInput
                       id={`skier-${index}`}
@@ -229,7 +229,7 @@ export function LobbyPage() {
                         type="button"
                         className="remove-skier"
                         onClick={() => removeSkier(index)}
-                        aria-label={`Remove skier ${index + 1}`}
+                        aria-label={`Remove train ${index + 1}`}
                       >
                         <Trash2 size={15} />
                       </button>
@@ -251,7 +251,7 @@ export function LobbyPage() {
               onClick={() => setSkiers((current) => [...current, ""])}
             >
               <Plus size={16} />
-              Add skier
+              Add train
             </button>
           )}
 

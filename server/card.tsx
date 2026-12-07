@@ -8,16 +8,16 @@ import {
   RaceApiError,
 } from "./contributions.ts";
 import { frauncesFontData } from "./fonts/fraunces.ts";
-import { skiGear, skierTop } from "../src/lib/skierArt.ts";
+import { trainBody, trainEngineer } from "../src/lib/trainArt.ts";
 import { paperRanges } from "../src/lib/alpineArt.ts";
 
-function MiniSkier({ player, bib }: { player: Player; bib: number }) {
+function MiniTrain({ player, bib }: { player: Player; bib: number }) {
   return (
-    <div style={{ display: "flex", position: "relative", width: 144, height: 104 }}>
-      <svg width="144" height="104" viewBox="-81 -110 162 117">
-        {[...skiGear, ...skierTop(bib)].map(([fill, path]) => <path key={path} d={path} fill={fill === "paint" ? player.color : fill} />)}
+    <div style={{ display: "flex", alignItems: "flex-end", width: 190, height: 104 }}>
+      <svg width="190" height="100" viewBox="-108 -88 190 100">
+        <path d="M-108 4H82V7H-108Z" fill="#5b6478" />
+        {[...trainBody, ...trainEngineer(bib)].map(([fill, path], index) => <path key={index} d={path} fill={fill === "paint" ? player.color : fill} />)}
       </svg>
-      <span style={{ position: "absolute", top: 55, left: 58, width: 19, textAlign: "center", fontSize: 9, color: "#263e46" }}>{bib}</span>
     </div>
   );
 }
@@ -51,8 +51,8 @@ function PodiumPlayer({
         justifyContent: "flex-end",
       }}
     >
-      <div style={{ display: "flex", transform: "scale(1.23)" }}>
-        <MiniSkier player={player} bib={bib} />
+      <div style={{ display: "flex", transform: "scale(1.15)" }}>
+        <MiniTrain player={player} bib={bib} />
       </div>
       <div
         style={{
@@ -157,7 +157,7 @@ function Card({
           display: "flex",
           width: 1200,
           height: 630,
-          background: "linear-gradient(180deg, #86b5cd 0%, #d2e6ee 64%, #e8f1f3 100%)",
+          background: "linear-gradient(180deg, #232a5c 0%, #4b4f8f 52%, #b7bde3 100%)",
         }}
       />
       <div
@@ -219,7 +219,7 @@ function Card({
         <div
           style={{
             display: "flex",
-            color: "#2c5061",
+            color: "#d9dcf5",
             fontFamily: "system-ui",
             fontSize: 17,
             fontWeight: 800,
@@ -233,7 +233,7 @@ function Card({
           style={{
             display: "flex",
             marginTop: 8,
-            color: "#19394b",
+            color: "#fdfbf6",
             fontFamily: "Fraunces",
             fontSize: Math.min(91, Math.floor(1660 / (winner.login.length + 6))),
             fontWeight: 700,

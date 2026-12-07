@@ -25,7 +25,7 @@ test("lobby validates live setup and runs an explicit demo", async ({ page }) =>
       name: "Race your green squares.",
     }),
   ).toBeVisible();
-  await expect(page.getByLabel(/Skier \d GitHub username/)).toHaveCount(4);
+  await expect(page.getByLabel(/Train \d GitHub username/)).toHaveCount(4);
   await expect(page.getByLabel("From", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Custom" }).click();
   await expect(page.getByLabel("From", { exact: true })).toBeVisible();
@@ -40,7 +40,7 @@ test("lobby validates live setup and runs an explicit demo", async ({ page }) =>
   await expect(page).toHaveURL(/demo=1/);
 });
 
-test("skier picker suggests GitHub users and fills the row from the keyboard", async ({ page }) => {
+test("train picker suggests GitHub users and fills the row from the keyboard", async ({ page }) => {
   const searches: string[] = [];
   await page.route("**/api/users?**", route => {
     searches.push(new URL(route.request().url()).searchParams.get("q") ?? "");
@@ -51,8 +51,8 @@ test("skier picker suggests GitHub users and fills the row from the keyboard", a
     ] } });
   });
   await page.goto("/");
-  await expect(page.getByLabel("Skier 2 GitHub username")).toHaveValue("octocat");
-  const input = page.getByLabel("Skier 4 GitHub username");
+  await expect(page.getByLabel("Train 2 GitHub username")).toHaveValue("octocat");
+  const input = page.getByLabel("Train 4 GitHub username");
   await input.fill("");
   await input.pressSequentially("oct");
   const options = page.getByRole("listbox", { name: "GitHub users" }).getByRole("option");
@@ -111,7 +111,7 @@ const readRacers = (canvas: Locator) =>
 const readLayers = (canvas: Locator) =>
   canvas.evaluate((el) => JSON.parse((el as HTMLCanvasElement).dataset.layers ?? "{}") as Layers);
 
-test("skiers leave the gate together, trade the lead without sliding back, and all cross the line", async ({ page }) => {
+test("trains leave the station together, trade the lead without sliding back, and all cross the line", async ({ page }) => {
   const players = [["sprinter", "#e6534f", 8, 0], ["closer", "#347fb7", 0, 12]] as const;
   await page.route("**/api/contributions?**", route => route.fulfill({ json: {
     from: "2026-01-01", to: "2026-01-02", world: "alpine", source: "demo",
@@ -227,7 +227,7 @@ test("an empty race offers a new window instead of crowning a winner", async ({ 
   await page.goto("/race?u=solo&from=2026-01-01&to=2026-01-01");
   await expect(page.getByRole("heading", { name: "No contributions in this window." })).toBeVisible();
   await page.getByRole("button", { name: "Edit the lineup" }).click();
-  await expect(page.getByLabel("Skier 1 GitHub username")).toHaveValue("solo");
+  await expect(page.getByLabel("Train 1 GitHub username")).toHaveValue("solo");
 });
 
 test("finish exposes standings, replay links, and the 1200x630 card", async ({
@@ -299,15 +299,15 @@ test("video studio falls back to WebM without WebCodecs", async ({ page }) => {
   await expect(dialog.getByRole("button", { name: "Download" })).toBeVisible();
 });
 
-test("the full ten-skier field stays on screen on mobile and reaches the podium", async ({ page }) => {
+test("the full ten-train field stays on screen on mobile and reaches the podium", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   for (let index = 5; index <= 10; index += 1) {
-    await page.getByRole("button", { name: "Add skier" }).click();
-    await page.getByLabel(`Skier ${index} GitHub username`).fill(`demo-skier-${index}`);
+    await page.getByRole("button", { name: "Add train" }).click();
+    await page.getByLabel(`Train ${index} GitHub username`).fill(`demo-skier-${index}`);
   }
-  await expect(page.getByLabel(/Skier \d+ GitHub username/)).toHaveCount(10);
-  await expect(page.getByRole("button", { name: "Add skier" })).toHaveCount(0);
+  await expect(page.getByLabel(/Train \d+ GitHub username/)).toHaveCount(10);
+  await expect(page.getByRole("button", { name: "Add train" })).toHaveCount(0);
   await page.getByRole("button", { name: "Try a demo race" }).click();
   const canvas = page.getByTestId("race-canvas");
   await expect(canvas).toBeVisible();

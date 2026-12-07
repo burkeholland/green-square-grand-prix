@@ -84,7 +84,7 @@ describe("production social card", () => {
     );
     expect(traced).toContain("api/card.js");
     expect(traced).toContain("server/card.js");
-    expect(traced).toContain("src/lib/skierArt.js");
+    expect(traced).toContain("src/lib/trainArt.js");
     expect(traced).toContain("src/lib/alpineArt.js");
     expect(traced).toContain("server/contributions.js");
     expect(traced).toContain("node_modules/@vercel/og/dist/index.edge.js");
