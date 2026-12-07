@@ -174,7 +174,7 @@ export function LobbyPage() {
             <span>green squares.</span>
           </h1>
           <p>
-            Every GitHub contribution lays track for your train.
+            Your GitHub contribution graph is the track.
           </p>
           <SkierArt className="lobby-racer" color="#e6534f" bib={1} />
         </div>

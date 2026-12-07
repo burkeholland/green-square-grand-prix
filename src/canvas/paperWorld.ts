@@ -1,6 +1,6 @@
 // @ts-nocheck
 // The paper Christmas railway. Construction paper, card, toothpicks and yarn at dusk.
-// Each racer is a little steam train; every day it lays one rail tie in that day's green.
+// Each racer is a little steam train riding a track built from its contribution graph: one tie per day, in that day's green.
 // Far sheets slide fastest; the track and front bank slide slowest.
 import type { RaceFrame } from "../types";
 import { SQUARE_GREENS, contributionLevel } from "../lib/raceMath";
@@ -870,22 +870,24 @@ function layerRace(g, W, H, t, dt, race) {
     }
   }
 
-  // every lane is a little railway; each train lays one tie per day, colored like that day's square
+  // every lane is a little railway built from that racer's contribution graph: one tie per day, already laid
   const lanes = race.lanes, gauge = gaugeOf(H, lanes.length), tieS = H * .0034, tieD = gauge * .95;
-  const sqs = state.squares ||= [];
-  for (const dr of race.drops || []) {
-    const R = race.racers[dr.i]; if (!R) continue;
-    sqs.push({ w: dr.w, laneD: R.laneD, lv: dr.lv });
-  }
-  if (race.deco && !state.deco) {
+  const ties = [], wLo = scroll + G.sMin - H * .02, wHi = scroll + G.sMax + H * .02;
+  if (race.track) {
+    const w0 = race.wStart, step = (race.wFin - w0) / TIES;
+    const k0 = Math.floor((wLo - w0) / step), k1 = Math.ceil((wHi - w0) / step);
+    for (const tr of race.track) for (let k = k0; k <= k1; k++) ties.push({ w: w0 + (k + .5) * step, laneD: tr.laneD, lv: k < 0 || k >= TIES ? 5 : tr.lv[k] });
+  } else if (race.deco) {
     // the quiet scenes get a made-up year of ties so the track reads before anyone races
-    state.deco = 1;
-    for (let l = 0; l < lanes.length; l++) for (let k = -200; k < 900; k++) {
-      const h = hash(k, 90 + l), lv = h < .3 ? 0 : h < .55 ? 1 : h < .78 ? 2 : h < .93 ? 3 : 4;
-      sqs.push({ w: k * H * .021 + l * H * .006, laneD: lanes[l], lv });
-    }
+    const step = H * .021;
+    lanes.forEach((laneD, l) => {
+      const off = l * H * .006;
+      for (let k = Math.floor((wLo - off) / step); k <= Math.ceil((wHi - off) / step); k++) {
+        const h = hash(k, 90 + l), lv = h < .3 ? 0 : h < .55 ? 1 : h < .78 ? 2 : h < .93 ? 3 : 4;
+        ties.push({ w: k * step + off, laneD, lv });
+      }
+    });
   }
-  state.squares = sqs.filter(q => q.w - scroll > G.sMin - H * .02);
   const bed = new Path2D();
   for (const L of lanes) {
     const a = smp.map(q => pt(q.s, q.c + L * half * .78 - gauge * 1.25)), b = smp.map(q => pt(q.s, q.c + L * half * .78 + gauge * 1.25));
@@ -894,8 +896,8 @@ function layerRace(g, W, H, t, dt, race) {
     bed.closePath();
   }
   g.fillStyle = 'rgba(120,112,150,.16)'; g.fill(bed);
-  const ink = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()], shade = new Path2D();
-  for (const q of state.squares) {
+  const ink = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()], shade = new Path2D();
+  for (const q of ties) {
     const s = q.w - scroll; if (s > G.sMax + H * .02) continue;
     const d = cD(q.w) + q.laneD * half * .78;
     const pts = [[-tieS, -tieD], [tieS, -tieD], [tieS, tieD], [-tieS, tieD]].map(([x, y]) => pt(s + x, d + y));
@@ -905,6 +907,7 @@ function layerRace(g, W, H, t, dt, race) {
   g.fillStyle = 'rgba(30,34,66,.22)'; g.fill(shade);
   g.fillStyle = '#d9d7e2'; g.fill(ink[0]);
   for (let lv = 1; lv < 5; lv++) { g.fillStyle = SQUARE_GREENS[lv]; g.fill(ink[lv]); }
+  g.fillStyle = '#a5866b'; g.fill(ink[5]);
   const rails = new Path2D(), shine = new Path2D();
   for (const L of lanes) for (const side of [-1, 1]) {
     smp.forEach((q, j) => { const p = pt(q.s, q.c + L * half * .78 + side * gauge * .62); j ? rails.lineTo(p.x, p.y) : rails.moveTo(p.x, p.y); });
@@ -1229,6 +1232,23 @@ const maxCount = player => {
   return m;
 };
 const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+// the course always has the same number of ties; short ranges stretch a day over several, long ones keep each stretch's best day
+const TIES = 366;
+const trackOf = new WeakMap();
+const tieLevels = player => {
+  let lv = trackOf.get(player);
+  if (!lv) {
+    const days = player.days, N = days.length, max = maxCount(player);
+    lv = new Uint8Array(TIES);
+    if (N) for (let k = 0; k < TIES; k++) {
+      const d0 = Math.floor(k * N / TIES), d1 = Math.max(d0 + 1, Math.floor((k + 1) * N / TIES));
+      let c = 0; for (let d = d0; d < d1 && d < N; d++) c = Math.max(c, days[d].count);
+      lv[k] = contributionLevel(c, max);
+    }
+    trackOf.set(player, lv);
+  }
+  return lv;
+};
 
 export interface PaperRaceOptions {
   width: number;
@@ -1297,7 +1317,7 @@ export function drawPaperRace(g, o) {
     }
     return d;
   });
-  // as each calendar day passes, every skier drops that day's square where they are
+  // as each calendar day passes, note each racer's level so busier days puff bigger steam
   const drops = [], di = frame.dayIndex ?? 0;
   if (st.day === undefined) st.day = p > 0 ? di : -1;
   if (di > st.day) {
@@ -1335,7 +1355,8 @@ export function drawPaperRace(g, o) {
       speedK: clamp((st.vel[i] ?? 0) / (SPEED.fg * Hs), 0, 1.6),
     };
   });
-  const race = { scroll, camVel, wStart: w0, wFin: w0 + L, racers, drops, out: [], lanes: racers.map(r => r.laneD) };
+  const track = racers.map((r, i) => ({ laneD: r.laneD, lv: tieLevels(frame.players[i].player) }));
+  const race = { scroll, camVel, wStart: w0, wFin: w0 + L, racers, drops, track, out: [], lanes: racers.map(r => r.laneD) };
 
   layerSky(g, W, H, T);
   g.save(); g.translate(0, oy);

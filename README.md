@@ -5,9 +5,9 @@ pick any date range, and watch a set of paper steam trains race through a
 Christmas night to the North Pole. The finish can be replayed or exported as a
 social card and a vertical or square video.
 
-Each train lays its own track from your contribution graph: every day becomes a
-rail tie in that day's shade of green, and busier days puff bigger clouds of
-steam. Animal engineers in Santa hats drive. Use **Pause scenery** to hold the
+Each train rides a track built from its player's contribution graph. Every day
+is already a rail tie in that day's shade of green before the race starts, and
+busier days puff bigger clouds of steam. Animal engineers in Santa hats drive. Use **Pause scenery** to hold the
 set still; reduced-motion preferences start it paused. Every train keeps rolling,
 even on quiet days. Contributions decide who pulls ahead; a pass never sends a
 train backward. Empty dates are skipped and busy days get more time on screen.
