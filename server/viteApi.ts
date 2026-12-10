@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
-import { handleCardRequest } from "./card.tsx";
+import { handleCardRequest } from "./card.ts";
 import { handleContributionsRequest } from "./contributions.ts";
 import { handleUserSearchRequest } from "./users.ts";
 

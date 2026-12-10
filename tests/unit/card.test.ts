@@ -68,13 +68,13 @@ describe("production social card", () => {
     });
     const result = await build({
       files,
-      entrypoint: "api/card.tsx",
+      entrypoint: "api/card.ts",
       workPath,
       repoRootPath: workPath,
       config: {
         zeroConfig: true,
         functions: {
-          "api/card.tsx": { installCommand: "" },
+          "api/card.ts": { installCommand: "" },
         },
       },
       meta: { skipDownload: true },
@@ -87,7 +87,7 @@ describe("production social card", () => {
     expect(traced).toContain("src/lib/trainArt.js");
     expect(traced).toContain("src/lib/alpineArt.js");
     expect(traced).toContain("server/contributions.js");
-    expect(traced).toContain("node_modules/@vercel/og/dist/index.edge.js");
+    expect(traced).toContain("node_modules/@vercel/og/dist/index.node.js");
     expect(traced).toContain("node_modules/@vercel/og/dist/resvg.wasm");
   }, 30_000);
 

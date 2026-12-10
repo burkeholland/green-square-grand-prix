@@ -12,6 +12,6 @@
     "rootDir": "../..",
     "outDir": "../../node_modules/.tmp/vercel-card"
   },
-  "files": ["../../server/card.tsx"],
+  "files": ["../../server/card.ts"],
   "references": []
 }
