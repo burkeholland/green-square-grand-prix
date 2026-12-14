@@ -34,6 +34,7 @@ export function SkierInput({ id, value, exclude, invalid, describedBy, onChange 
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const typed = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const listId = `${id}-suggestions`;
 
   useEffect(() => {
@@ -48,7 +49,7 @@ export function SkierInput({ id, value, exclude, invalid, describedBy, onChange 
         .then((users) => {
           setResults(users);
           setActive(-1);
-          setOpen(true);
+          setOpen(document.activeElement === inputRef.current);
         })
         .catch(() => undefined);
     }, resultCache.has(query.toLowerCase()) ? 0 : 180);
@@ -73,6 +74,7 @@ export function SkierInput({ id, value, exclude, invalid, describedBy, onChange 
   return (
     <div className="skier-combo">
       <input
+        ref={inputRef}
         id={id}
         value={value}
         placeholder="github-username"

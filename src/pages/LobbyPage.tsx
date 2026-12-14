@@ -21,7 +21,7 @@ import { primeRaceAudio } from "../lib/raceAudio";
 import { addDays, BIB_COLORS, parseIsoDate, todayIso } from "../lib/raceMath";
 import type { RaceQuery } from "../types";
 
-const suggestedSkiers = ["burkeholland", "octocat", "sindresorhus", "torvalds"];
+const demoTrains = ["octocat", "torvalds", "gaearon", "sindresorhus"];
 
 export function LobbyPage() {
   const navigate = useNavigate();
@@ -32,7 +32,7 @@ export function LobbyPage() {
   const abortRef = useRef<AbortController | null>(null);
   const today = todayIso();
   const [skiers, setSkiers] = useState<string[]>(
-    raceSetup?.users ?? suggestedSkiers,
+    raceSetup?.users ?? ["", ""],
   );
   const [from, setFrom] = useState(
     raceSetup?.from ?? addDays(today, -29),
@@ -73,11 +73,10 @@ export function LobbyPage() {
   };
 
   const startRace = async (demo: boolean) => {
-    const cleanSkiers = skiers.map((skier) => skier.trim()).filter(Boolean);
+    const typed = skiers.map((skier) => skier.trim()).filter(Boolean);
+    const cleanSkiers = demo && typed.length === 0 ? demoTrains : typed;
     const errors: Record<number, string> = {};
-    skiers.forEach((skier, index) => {
-      if (!skier.trim()) errors[index] = "Enter a GitHub username.";
-    });
+    if (cleanSkiers.length === 0) errors[0] = "Enter a GitHub username.";
     const normalized = cleanSkiers.map((skier) => skier.toLowerCase());
     const duplicate = normalized.find((skier, index) => normalized.indexOf(skier) !== index);
     if (duplicate) {
@@ -85,8 +84,8 @@ export function LobbyPage() {
         if (skier.trim().toLowerCase() === duplicate) errors[index] = "Each username must be unique.";
       });
     }
-    if (cleanSkiers.length < 1 || cleanSkiers.length > 10) {
-      setFormError("Add between 1 and 10 trains.");
+    if (cleanSkiers.length > 10) {
+      setFormError("Add up to 10 trains.");
     }
     let dateError: string | null = null;
     try {
@@ -99,7 +98,6 @@ export function LobbyPage() {
     if (
       Object.keys(errors).length > 0 ||
       dateError ||
-      cleanSkiers.length < 1 ||
       cleanSkiers.length > 10
     ) {
       setFieldErrors(errors);
@@ -202,14 +200,16 @@ export function LobbyPage() {
                     <span className="skier-number" style={{ backgroundColor: BIB_COLORS[index] }}>{index + 1}</span>
                     <span className="skier-portrait" aria-hidden="true">
                       {(skier.trim()[0] ?? "·").toUpperCase()}
-                      <img
-                        key={skier}
-                        className="skier-avatar"
-                        src={`https://github.com/${encodeURIComponent(skier || "octocat")}.png?size=96`}
-                        alt=""
-                        loading="lazy"
-                        onError={(event) => { event.currentTarget.hidden = true; }}
-                      />
+                      {skier.trim() && (
+                        <img
+                          key={skier}
+                          className="skier-avatar"
+                          src={`https://github.com/${encodeURIComponent(skier.trim())}.png?size=96`}
+                          alt=""
+                          loading="lazy"
+                          onError={(event) => { event.currentTarget.hidden = true; }}
+                        />
+                      )}
                     </span>
                     <label className="sr-only" htmlFor={`skier-${index}`}>
                       Train {index + 1} GitHub username

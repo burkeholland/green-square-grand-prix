@@ -25,19 +25,25 @@ test("lobby validates live setup and runs an explicit demo", async ({ page }) =>
       name: "Race your green squares.",
     }),
   ).toBeVisible();
-  await expect(page.getByLabel(/Train \d GitHub username/)).toHaveCount(4);
+  await expect(page.getByLabel(/Train \d GitHub username/)).toHaveCount(2);
+  await expect(page.getByLabel("Train 1 GitHub username")).toHaveValue("");
+  await expect(page.getByLabel("Train 2 GitHub username")).toHaveValue("");
   await expect(page.getByLabel("From", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Custom" }).click();
   await expect(page.getByLabel("From", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Last 30 days" }).click();
   await expect(page.getByLabel("From", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Start the race" }).click();
+  await expect(page.getByText("Enter a GitHub username.")).toBeVisible();
+  await page.getByLabel("Train 1 GitHub username").fill("octocat");
+  await page.getByRole("button", { name: "Start the race" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "Live GitHub data is not configured" }),
   ).toBeVisible();
+  await page.getByLabel("Train 1 GitHub username").fill("");
   await page.getByRole("button", { name: "Try a demo race" }).click();
   await expect(page.getByTestId("race-canvas")).toBeVisible();
-  await expect(page).toHaveURL(/demo=1/);
+  await expect(page).toHaveURL(/u=octocat%2Ctorvalds%2Cgaearon%2Csindresorhus.*demo=1/);
 });
 
 test("train picker suggests GitHub users and fills the row from the keyboard", async ({ page }) => {
@@ -51,9 +57,8 @@ test("train picker suggests GitHub users and fills the row from the keyboard", a
     ] } });
   });
   await page.goto("/");
-  await expect(page.getByLabel("Train 2 GitHub username")).toHaveValue("octocat");
-  const input = page.getByLabel("Train 4 GitHub username");
-  await input.fill("");
+  await page.getByLabel("Train 1 GitHub username").fill("octocat");
+  const input = page.getByLabel("Train 2 GitHub username");
   await input.pressSequentially("oct");
   const options = page.getByRole("listbox", { name: "GitHub users" }).getByRole("option");
   await expect(options).toHaveText(["octo-devOcto Dev", "octomom"]);
@@ -302,8 +307,8 @@ test("video studio falls back to WebM without WebCodecs", async ({ page }) => {
 test("the full ten-train field stays on screen on mobile and reaches the podium", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  for (let index = 5; index <= 10; index += 1) {
-    await page.getByRole("button", { name: "Add train" }).click();
+  for (let index = 1; index <= 10; index += 1) {
+    if (index > 2) await page.getByRole("button", { name: "Add train" }).click();
     await page.getByLabel(`Train ${index} GitHub username`).fill(`demo-skier-${index}`);
   }
   await expect(page.getByLabel(/Train \d+ GitHub username/)).toHaveCount(10);
